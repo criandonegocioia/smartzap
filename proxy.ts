@@ -28,6 +28,11 @@ const PUBLIC_API_ROUTES = [
     '/api/installer',         // Setup inicial (protegido separadamente após install)
     '/api/campaign/workflow', // Chamado internamente pelo QStash
     '/api/public',            // Rotas explicitamente públicas (lead forms, etc)
+    // O endpoint MCP aplica autenticação própria via withMcpAuth({ required: true })
+    // em app/api/[transport]/route.ts (aceita SMARTZAP_ADMIN_KEY, SMARTZAP_API_KEY e MASTER_PASSWORD).
+    '/api/mcp',
+    '/api/sse',
+    '/api/message',
 ]
 
 export async function proxy(request: NextRequest) {

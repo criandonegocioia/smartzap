@@ -1,15 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockGetWhatsAppCredentials = vi.fn()
+const mockSettingsGet = vi.fn()
 
 vi.mock('@/lib/whatsapp-credentials', () => ({
   getWhatsAppCredentials: () => mockGetWhatsAppCredentials(),
+}))
+
+vi.mock('@/lib/supabase-db', () => ({
+  settingsDb: {
+    get: (key: string) => mockSettingsGet(key),
+  },
 }))
 
 import {
   formatMetaGraphError,
   getMetaGraphVersion,
   isValidMetaId,
+  metaGraphDelete,
   metaGraphGet,
   metaGraphPost,
   resolveMetaTarget,
@@ -27,7 +35,9 @@ describe('whatsapp-meta-client', () => {
     delete process.env.WHATSAPP_PHONE_ID
     delete process.env.WHATSAPP_WABA_ID
     delete process.env.WHATSAPP_BUSINESS_ACCOUNT_ID
+    delete process.env.WHATSAPP_BUSINESS_PORTFOLIO_ID
     delete process.env.WHATSAPP_GRAPH_VERSION
+    mockSettingsGet.mockResolvedValue(null)
   })
 
   afterEach(() => {
@@ -66,21 +76,24 @@ describe('whatsapp-meta-client', () => {
   })
 
   describe('resolveWhatsAppMetaCredentials', () => {
-    it('prioriza credenciais do Supabase quando completas', async () => {
+    it('prioriza credenciais do Supabase (incluindo metaBusinessId) quando completas', async () => {
       mockGetWhatsAppCredentials.mockResolvedValue({
         accessToken: 'db-token',
         phoneNumberId: '1111111111',
         businessAccountId: '2222222222',
       })
+      mockSettingsGet.mockResolvedValue('1606952063902454')
       process.env.WHATSAPP_TOKEN = 'env-token'
       process.env.WHATSAPP_PHONE_NUMBER_ID = '9999999999'
       process.env.WHATSAPP_WABA_ID = '8888888888'
+      process.env.WHATSAPP_BUSINESS_PORTFOLIO_ID = '7777777777'
 
       const creds = await resolveWhatsAppMetaCredentials()
       expect(creds).toEqual({
         accessToken: 'db-token',
         phoneNumberId: '1111111111',
         businessAccountId: '2222222222',
+        businessPortfolioId: '1606952063902454',
         source: 'database',
       })
     })
@@ -90,12 +103,14 @@ describe('whatsapp-meta-client', () => {
       process.env.WHATSAPP_TOKEN = 'env-token'
       process.env.WHATSAPP_PHONE_ID = '3333333333'
       process.env.WHATSAPP_BUSINESS_ACCOUNT_ID = '4444444444'
+      process.env.WHATSAPP_BUSINESS_PORTFOLIO_ID = '1606952063902454'
 
       const creds = await resolveWhatsAppMetaCredentials()
       expect(creds).toEqual({
         accessToken: 'env-token',
         phoneNumberId: '3333333333',
         businessAccountId: '4444444444',
+        businessPortfolioId: '1606952063902454',
         source: 'env',
       })
     })
@@ -113,18 +128,21 @@ describe('whatsapp-meta-client', () => {
         accessToken: 'db-token',
         phoneNumberId: '5555555555',
         businessAccountId: '2222222222',
+        businessPortfolioId: '',
         source: 'mixed',
       })
     })
 
     it('retorna source none sem lançar erro se o Supabase falhar', async () => {
       mockGetWhatsAppCredentials.mockRejectedValue(new Error('DB offline'))
+      mockSettingsGet.mockRejectedValue(new Error('DB offline'))
 
       const creds = await resolveWhatsAppMetaCredentials()
       expect(creds).toEqual({
         accessToken: '',
         phoneNumberId: '',
         businessAccountId: '',
+        businessPortfolioId: '',
         source: 'none',
       })
     })
@@ -146,7 +164,7 @@ describe('whatsapp-meta-client', () => {
     })
   })
 
-  describe('metaGraphGet & metaGraphPost', () => {
+  describe('metaGraphGet, metaGraphPost & metaGraphDelete', () => {
     it('retorna nao_configurado sem chamar fetch quando não há token', async () => {
       mockGetWhatsAppCredentials.mockResolvedValue(null)
       const fetchMock = vi.fn()
@@ -172,7 +190,7 @@ describe('whatsapp-meta-client', () => {
       const res = await metaGraphGet(
         '1203030589565473',
         { fields: 'status,quality_rating', limit: 50, empty: undefined },
-        'secret-token'
+        'test-meta-token'
       )
 
       expect(res).toEqual({ ok: true, data: { id: '12345' } })
@@ -182,10 +200,10 @@ describe('whatsapp-meta-client', () => {
         'https://graph.facebook.com/v24.0/1203030589565473?fields=status%2Cquality_rating&limit=50'
       )
       expect(init.method).toBe('GET')
-      expect(init.headers).toEqual({ Authorization: 'Bearer secret-token' })
+      expect(init.headers).toEqual({ Authorization: 'Bearer test-meta-token' })
     })
 
-    it('executa POST com JSON e formata erro HTTP da Meta', async () => {
+    it('executa POST com JSON e inclui dica acionável em erro de permissão/token da Meta', async () => {
       const fetchMock = vi.fn().mockResolvedValue(
         new Response(
           JSON.stringify({
@@ -209,8 +227,12 @@ describe('whatsapp-meta-client', () => {
         message: 'Invalid OAuth access token.',
       })
       if (!res.ok) {
-        expect(formatMetaGraphError(res)).toBe(
+        const formatted = formatMetaGraphError(res)
+        expect(formatted).toContain(
           'Meta Graph API HTTP 401: Invalid OAuth access token.'
+        )
+        expect(formatted).toContain(
+          'https://business.facebook.com/settings/system-users'
         )
       }
 
@@ -227,6 +249,30 @@ describe('whatsapp-meta-client', () => {
         messaging_product: 'whatsapp',
         pin: '123456',
       })
+    })
+
+    it('executa DELETE com query params e header Bearer', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ success: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+      vi.stubGlobal('fetch', fetchMock)
+
+      const res = await metaGraphDelete(
+        '2287341885336163/message_templates',
+        { name: 'promo_v1', hsm_id: '987654321' },
+        'test-meta-token'
+      )
+
+      expect(res).toEqual({ ok: true, data: { success: true } })
+      const [calledUrl, init] = fetchMock.mock.calls[0]
+      expect(calledUrl).toBe(
+        'https://graph.facebook.com/v24.0/2287341885336163/message_templates?name=promo_v1&hsm_id=987654321'
+      )
+      expect(init.method).toBe('DELETE')
+      expect(init.headers).toEqual({ Authorization: 'Bearer test-meta-token' })
     })
 
     it('retorna network_error quando fetch lança exceção', async () => {

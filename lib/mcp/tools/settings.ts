@@ -1,10 +1,15 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { ok, err } from '@/lib/mcp/helpers'
+import { getMcpContext } from '@/lib/mcp/context'
+import { ok, err, getMcpBaseUrl, getInternalApiKey } from '@/lib/mcp/helpers'
+import { getMetaAppConfigPublic } from '@/lib/meta-app-credentials'
+import { isSupabaseConfigured } from '@/lib/supabase'
+import { settingsDb } from '@/lib/supabase-db'
+import { isValidMetaId } from '@/lib/whatsapp-meta-client'
 
-const baseUrl = () => process.env.NEXT_PUBLIC_APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000')
-const adminKey = () => process.env.SMARTZAP_ADMIN_KEY ?? ''
-const apiKey = () => process.env.SMARTZAP_API_KEY ?? ''
+const baseUrl = () => getMcpBaseUrl()
+const adminKey = () => getInternalApiKey(true)
+const apiKey = () => getInternalApiKey(false)
 
 export function registerSettingsTools(server: McpServer) {
   // ─── sz.settings.get_whatsapp ─────────────────────────────────────────────
@@ -275,6 +280,97 @@ export function registerSettingsTools(server: McpServer) {
       const body = await res.json().catch(() => ({}))
       if (!res.ok) return err(body.error ?? `HTTP ${res.status}`)
       return ok(body)
+    }
+  )
+
+  // ─── sz.settings.get_meta_app ─────────────────────────────────────────────
+  server.registerTool(
+    'sz.settings.get_meta_app',
+    {
+      title: 'Configuração do Meta App e Business ID',
+      description:
+        'Retorna Meta App ID, Business Portfolio ID e se o App Secret está configurado (sem expor o segredo).',
+      inputSchema: {},
+    },
+    async () => {
+      const cfg = await getMetaAppConfigPublic()
+      let businessId: string | null = null
+      try {
+        const raw = await settingsDb.get('metaBusinessId')
+        businessId = String(raw || '').trim() || null
+      } catch {
+        businessId = null
+      }
+
+      return ok({
+        ...cfg,
+        businessId,
+      })
+    }
+  )
+
+  // ─── sz.settings.set_meta_app ─────────────────────────────────────────────
+  server.registerTool(
+    'sz.settings.set_meta_app',
+    {
+      title: 'Configurar Meta App e Business ID',
+      description:
+        'Salva App ID, Business Portfolio ID (opcional) e App Secret (opcional) no Supabase Settings sem expor segredos na resposta. Requer chave admin.',
+      inputSchema: {
+        appId: z.string().min(1).describe('ID numérico do aplicativo no Meta Developers'),
+        appSecret: z
+          .string()
+          .optional()
+          .describe('Chave secreta do aplicativo (opcional — usada em /debug_token)'),
+        businessId: z
+          .string()
+          .optional()
+          .describe('Business Portfolio ID da empresa na Meta (opcional)'),
+      },
+    },
+    async ({ appId, appSecret, businessId }) => {
+      const ctx = getMcpContext()
+      if (!ctx.isAdmin) return err('Requer chave admin (SMARTZAP_ADMIN_KEY)')
+
+      const cleanAppId = appId.trim()
+      if (!isValidMetaId(cleanAppId)) {
+        return err('appId inválido: informe apenas dígitos (5 a 30 caracteres).')
+      }
+
+      const cleanBusinessId = businessId?.trim()
+      if (cleanBusinessId && !isValidMetaId(cleanBusinessId)) {
+        return err('businessId inválido: informe apenas dígitos (5 a 30 caracteres).')
+      }
+
+      if (!isSupabaseConfigured()) {
+        return err('Supabase não configurado. Complete o setup antes de salvar.')
+      }
+
+      await settingsDb.set('metaAppId', cleanAppId)
+      const cleanSecret = appSecret?.trim()
+      if (cleanSecret) {
+        await settingsDb.set('metaAppSecret', cleanSecret)
+      }
+      if (cleanBusinessId) {
+        await settingsDb.set('metaBusinessId', cleanBusinessId)
+      }
+
+      const cfg = await getMetaAppConfigPublic()
+      let savedBusinessId: string | null = cleanBusinessId || null
+      if (!savedBusinessId) {
+        try {
+          const raw = await settingsDb.get('metaBusinessId')
+          savedBusinessId = String(raw || '').trim() || null
+        } catch {
+          savedBusinessId = null
+        }
+      }
+
+      return ok({
+        success: true,
+        ...cfg,
+        businessId: savedBusinessId,
+      })
     }
   )
 }

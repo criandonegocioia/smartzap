@@ -11,6 +11,7 @@ export interface ResolvedWhatsAppMetaCredentials {
   accessToken: string
   phoneNumberId: string
   businessAccountId: string
+  businessPortfolioId: string
   source: WhatsAppCredentialSource
 }
 
@@ -37,23 +38,42 @@ export function getMetaGraphVersion(): string {
 }
 
 /**
- * Valida se um ID da Meta (WABA ID ou Phone Number ID) contém apenas dígitos
- * no comprimento esperado, evitando path traversal/injection.
+ * Valida se um ID da Meta (WABA ID, Phone Number ID ou Business ID) contém apenas
+ * dígitos no comprimento esperado, evitando path traversal/injection.
  */
 export function isValidMetaId(id: string): boolean {
   return META_ID_RE.test(id.trim())
 }
 
+function isMetaAuthOrPermissionError(
+  result: Extract<MetaGraphResult<unknown>, { ok: false }>
+): boolean {
+  if (result.status === 401 || result.status === 403) return true
+  const details =
+    result.details && typeof result.details === 'object'
+      ? (result.details as Record<string, unknown>)
+      : null
+  const errorCode = typeof details?.code === 'number' ? details.code : undefined
+  return errorCode === 10 || errorCode === 190 || errorCode === 200
+}
+
 /**
- * Formata uma resposta de erro da Graph API em mensagem legível, sem expor segredos.
+ * Formata uma resposta de erro da Graph API em mensagem legível, sem expor segredos,
+ * incluindo orientação acionável para erros de permissão ou token.
  */
 export function formatMetaGraphError(
   result: Extract<MetaGraphResult<unknown>, { ok: false }>
 ): string {
-  if (result.code === 'http_error' && result.status) {
-    return `Meta Graph API HTTP ${result.status}: ${result.message}`
+  const base =
+    result.code === 'http_error' && result.status
+      ? `Meta Graph API HTTP ${result.status}: ${result.message}`
+      : result.message
+
+  if (result.code === 'http_error' && isMetaAuthOrPermissionError(result)) {
+    return `${base} — Verifique as permissões do System User (whatsapp_business_management, whatsapp_business_messaging, business_management) em https://business.facebook.com/settings/system-users`
   }
-  return result.message
+
+  return base
 }
 
 /**
@@ -108,6 +128,15 @@ export async function resolveWhatsAppMetaCredentials(): Promise<ResolvedWhatsApp
     dbCreds = null
   }
 
+  let dbBusinessId = ''
+  try {
+    const { settingsDb } = await import('@/lib/supabase-db')
+    const rawBusinessId = await settingsDb.get('metaBusinessId')
+    dbBusinessId = String(rawBusinessId || '').trim()
+  } catch {
+    dbBusinessId = ''
+  }
+
   const dbToken = dbCreds?.accessToken?.trim() || ''
   const dbPhoneId = dbCreds?.phoneNumberId?.trim() || ''
   const dbWabaId = dbCreds?.businessAccountId?.trim() || ''
@@ -121,16 +150,20 @@ export async function resolveWhatsAppMetaCredentials(): Promise<ResolvedWhatsApp
     process.env.WHATSAPP_WABA_ID?.trim() ||
     process.env.WHATSAPP_BUSINESS_ACCOUNT_ID?.trim() ||
     ''
+  const envBusinessId =
+    process.env.WHATSAPP_BUSINESS_PORTFOLIO_ID?.trim() || ''
 
   const accessToken = dbToken || envToken
   const phoneNumberId = dbPhoneId || envPhoneId
   const businessAccountId = dbWabaId || envWabaId
+  const businessPortfolioId = dbBusinessId || envBusinessId
 
-  const usedDb = Boolean(dbToken || dbPhoneId || dbWabaId)
+  const usedDb = Boolean(dbToken || dbPhoneId || dbWabaId || dbBusinessId)
   const usedEnv = Boolean(
     (!dbToken && envToken) ||
       (!dbPhoneId && envPhoneId) ||
-      (!dbWabaId && envWabaId)
+      (!dbWabaId && envWabaId) ||
+      (!dbBusinessId && envBusinessId)
   )
 
   let source: WhatsAppCredentialSource = 'none'
@@ -146,6 +179,7 @@ export async function resolveWhatsAppMetaCredentials(): Promise<ResolvedWhatsApp
     accessToken,
     phoneNumberId,
     businessAccountId,
+    businessPortfolioId,
     source,
   }
 }
@@ -206,17 +240,17 @@ function extractNetworkErrorMessage(error: unknown): string {
   return 'Erro de rede ao consultar a Graph API da Meta'
 }
 
-/**
- * Executa uma requisição GET autenticada na Graph API da Meta.
- */
-export async function metaGraphGet<T = Record<string, unknown>>(
-  path: string,
-  params?: Record<string, string | number | undefined>,
+async function executeMetaGraphRequest<T = Record<string, unknown>>(opts: {
+  method: 'GET' | 'POST' | 'DELETE'
+  path: string
+  params?: Record<string, string | number | undefined>
+  body?: Record<string, unknown>
   accessToken?: string
-): Promise<MetaGraphResult<T>> {
+  timeoutMs: number
+}): Promise<MetaGraphResult<T>> {
   const token =
-    accessToken !== undefined
-      ? accessToken.trim()
+    opts.accessToken !== undefined
+      ? opts.accessToken.trim()
       : (await resolveWhatsAppMetaCredentials()).accessToken
 
   if (!token) {
@@ -228,16 +262,21 @@ export async function metaGraphGet<T = Record<string, unknown>>(
     }
   }
 
-  const url = buildGraphUrl(path, params)
+  const url = buildGraphUrl(opts.path, opts.params)
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+  }
+  if (opts.body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+  }
 
   try {
     const res = await fetchWithTimeout(url, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
+      method: opts.method,
+      headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       cache: 'no-store',
-      timeoutMs: 30_000,
+      timeoutMs: opts.timeoutMs,
     })
 
     const payload = await safeJson<T>(res)
@@ -247,7 +286,7 @@ export async function metaGraphGet<T = Record<string, unknown>>(
 
     return {
       ok: true,
-      data: (payload ?? ({} as T)),
+      data: payload ?? ({} as T),
     }
   } catch (error) {
     return {
@@ -259,6 +298,23 @@ export async function metaGraphGet<T = Record<string, unknown>>(
 }
 
 /**
+ * Executa uma requisição GET autenticada na Graph API da Meta.
+ */
+export async function metaGraphGet<T = Record<string, unknown>>(
+  path: string,
+  params?: Record<string, string | number | undefined>,
+  accessToken?: string
+): Promise<MetaGraphResult<T>> {
+  return executeMetaGraphRequest<T>({
+    method: 'GET',
+    path,
+    params,
+    accessToken,
+    timeoutMs: 30_000,
+  })
+}
+
+/**
  * Executa uma requisição POST JSON autenticada na Graph API da Meta.
  */
 export async function metaGraphPost<T = Record<string, unknown>>(
@@ -266,48 +322,28 @@ export async function metaGraphPost<T = Record<string, unknown>>(
   body: Record<string, unknown>,
   accessToken?: string
 ): Promise<MetaGraphResult<T>> {
-  const token =
-    accessToken !== undefined
-      ? accessToken.trim()
-      : (await resolveWhatsAppMetaCredentials()).accessToken
+  return executeMetaGraphRequest<T>({
+    method: 'POST',
+    path,
+    body,
+    accessToken,
+    timeoutMs: 40_000,
+  })
+}
 
-  if (!token) {
-    return {
-      ok: false,
-      code: 'nao_configurado',
-      message:
-        'Credenciais WhatsApp não configuradas (configure em Ajustes ou defina WHATSAPP_TOKEN).',
-    }
-  }
-
-  const url = buildGraphUrl(path)
-
-  try {
-    const res = await fetchWithTimeout(url, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-      cache: 'no-store',
-      timeoutMs: 40_000,
-    })
-
-    const payload = await safeJson<T>(res)
-    if (!res.ok) {
-      return extractHttpErrorResult(res.status, payload)
-    }
-
-    return {
-      ok: true,
-      data: (payload ?? ({} as T)),
-    }
-  } catch (error) {
-    return {
-      ok: false,
-      code: 'network_error',
-      message: extractNetworkErrorMessage(error),
-    }
-  }
+/**
+ * Executa uma requisição DELETE autenticada na Graph API da Meta.
+ */
+export async function metaGraphDelete<T = Record<string, unknown>>(
+  path: string,
+  params?: Record<string, string | number | undefined>,
+  accessToken?: string
+): Promise<MetaGraphResult<T>> {
+  return executeMetaGraphRequest<T>({
+    method: 'DELETE',
+    path,
+    params,
+    accessToken,
+    timeoutMs: 30_000,
+  })
 }

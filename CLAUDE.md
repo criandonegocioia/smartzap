@@ -225,7 +225,7 @@ Node types: `start`, `message`, `template`, `menu`, `input`, `condition`, `delay
 
 ### MCP Server (/api/mcp)
 
-O servidor MCP nativo (`app/api/[transport]/route.ts`, registrado em `lib/mcp/index.ts`) expõe tools `sz.whatsapp.*` diretamente sobre a Graph API da Meta seguindo o padrão de isolamento de credenciais (leitura com `SMARTZAP_API_KEY`, onboarding/cutover admin com `SMARTZAP_ADMIN_KEY`), sem delegar OAuth de WABA a agentes em runtime. Consulte [docs/mcp-whatsapp-business-tools.md](docs/mcp-whatsapp-business-tools.md) para o catálogo de tools e configuração de clientes.
+O servidor MCP nativo (`app/api/[transport]/route.ts`, registrado em `lib/mcp/index.ts`) expõe tools `sz.whatsapp.*` e `sz.settings.*` com paridade ao WhatsApp Business Tools MCP da Meta (`businesses`, `accounts`, `list_phones`, `phone_status`, `add_phone`, `request_code`, `verify_code`, `register_phone`, `meta_templates`, `get_meta_template`, `create_template`, `update_template`, `delete_template`, `subscribed_apps`, `subscribe_app`, `payment_setup`, `business_verification`, `system_user_token_link`, `get_meta_app`/`set_meta_app`). A autenticação é feita pelo próprio `withMcpAuth` (`SMARTZAP_API_KEY` para leitura; `SMARTZAP_ADMIN_KEY` ou `MASTER_PASSWORD` para admin). Consulte [docs/mcp-whatsapp-business-tools.md](docs/mcp-whatsapp-business-tools.md) para o catálogo completo.
 
 ## Database Schema (Key Tables)
 
