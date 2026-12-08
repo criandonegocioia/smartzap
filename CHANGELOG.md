@@ -6,6 +6,11 @@ O formato é baseado em **[Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ## [Unreleased]
 
+### Segurança — 2026-12-08: webhook fail-closed e roteador por campo (T2 coexistência)
+- **O que muda:** o webhook usa o `metaAppSecret` do banco (env `META_APP_SECRET` de reserva) e recusa POST sem assinatura válida; sem segredo, recusa e registra "webhook sem segredo configurado". `WEBHOOK_SIGNATURE_MODE=open` reabre temporariamente (rollback). Eventos `history`, `smb_message_echoes`, `smb_app_state_sync` e `account_update` passam por um roteador próprio.
+- **Por quê:** antes, sem o env, qualquer POST era aceito (RN-11). O roteador prepara a coexistência.
+- **Deploy pendente:** conferir o `metaAppSecret` do banco com um POST assinado ANTES do deploy; se recusar eventos legítimos, `WEBHOOK_SIGNATURE_MODE=open` na Vercel.
+
 ### Added
 
 #### WhatsApp Flows (MiniApps Dinâmicos)
