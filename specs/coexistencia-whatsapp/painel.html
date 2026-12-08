@@ -1,0 +1,384 @@
+<title>Painel do épico</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: cabeçalho do épico com números-chave e portões; abas por hash (Kanban, Árvore, Roadmap, Tempo e custo, Implantação). */
+:root {
+  --bg: #f4f6f5; --surface: #ffffff; --sunk: #eaeeec; --ink: #16201c; --muted: #5b6862; --line: #d9e0dc;
+  --accent: #1d6b58; --accent-soft: #dcefe8; --accent-ink: #ffffff;
+  --ok: #2c7a4b; --ok-soft: #dff1e5; --warn: #9a6512; --warn-soft: #f8ecd4; --crit: #b42318; --crit-soft: #fbe3e0;
+  --info: #2a5f9e; --info-soft: #e1ebf7; --idle: #6b7671; --idle-soft: #e9edeb;
+  --f-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --r: 8px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1513; --surface: #161e1b; --sunk: #1c2622; --ink: #e5ece8; --muted: #93a29b; --line: #27332e;
+  --accent: #4fbf9d; --accent-soft: #183a31; --accent-ink: #0c1512;
+  --ok: #5cc98a; --ok-soft: #173826; --warn: #e3a948; --warn-soft: #3a2c12; --crit: #f07a6c; --crit-soft: #3f1a16;
+  --info: #7fb0ec; --info-soft: #172a42; --idle: #9aa6a0; --idle-soft: #222c28; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f1513; --surface: #161e1b; --sunk: #1c2622; --ink: #e5ece8; --muted: #93a29b; --line: #27332e;
+  --accent: #4fbf9d; --accent-soft: #183a31; --accent-ink: #0c1512;
+  --ok: #5cc98a; --ok-soft: #173826; --warn: #e3a948; --warn-soft: #3a2c12; --crit: #f07a6c; --crit-soft: #3f1a16;
+  --info: #7fb0ec; --info-soft: #172a42; --idle: #9aa6a0; --idle-soft: #222c28; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--f-body); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 24px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.wrap > * { min-width: 0 }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; letter-spacing: -0.01em }
+h1 { font-size: 1.75rem; line-height: 1.2 }
+h2 { font-size: 1.15rem }
+h3 { font-size: 1rem }
+p { margin: 0 }
+a { color: var(--accent) }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px }
+.mono { font-family: var(--f-mono); font-size: .86em }
+.muted { color: var(--muted) }
+.eyebrow { font: 500 .72rem/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
+.num { font-variant-numeric: tabular-nums }
+
+/* Cabeçalho */
+header.epico { display: grid; gap: 14px }
+.epico .linha { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline }
+.epico .objetivo { max-width: 70ch; color: var(--muted) }
+.barra { height: 8px; background: var(--sunk); border-radius: 99px; overflow: hidden }
+.barra > i { display: block; height: 100%; background: var(--accent); border-radius: 99px }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--line);
+  border: 1px solid var(--line); border-radius: var(--r); overflow: hidden }
+.kpi { background: var(--surface); padding: 12px 14px; display: grid; gap: 2px; min-width: 0 }
+.kpi b { font: 600 1.35rem/1.2 var(--f-display); font-variant-numeric: tabular-nums }
+.kpi small { color: var(--muted); font-size: .8rem }
+.portoes { display: flex; flex-wrap: wrap; gap: 8px }
+.links { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .9rem }
+
+/* Pills de estado */
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 99px; font-size: .78rem;
+  font-weight: 500; white-space: nowrap; background: var(--idle-soft); color: var(--idle) }
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor }
+.s-ok { background: var(--ok-soft); color: var(--ok) }
+.s-warn { background: var(--warn-soft); color: var(--warn) }
+.s-crit { background: var(--crit-soft); color: var(--crit) }
+.s-info { background: var(--info-soft); color: var(--info) }
+.s-accent { background: var(--accent-soft); color: var(--accent) }
+.tag { font: 500 .74rem var(--f-mono); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; white-space: nowrap }
+.prio-P0 { color: var(--crit); border-color: currentColor }
+.prio-P1 { color: var(--warn); border-color: currentColor }
+
+/* Abas */
+nav.abas { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: thin }
+nav.abas a { padding: 10px 14px; text-decoration: none; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent;
+  margin-bottom: -1px; white-space: nowrap }
+nav.abas a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent) }
+nav.abas a:hover { color: var(--ink) }
+section.aba { display: grid; gap: 16px; min-width: 0 }
+.avisos { border-radius: var(--r); background: var(--warn-soft); color: var(--warn); font-size: .9rem; padding: 8px 12px }
+.avisos summary { cursor: pointer; font-weight: 500 }
+.avisos ul { margin: 6px 0 2px; padding-left: 1.2em; display: grid; gap: 2px }
+.aviso { padding: 8px 12px; border-radius: var(--r); background: var(--warn-soft); color: var(--warn); font-size: .9rem }
+
+/* Kanban */
+.kanban { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(250px, 1fr); gap: 12px; overflow-x: auto; padding-bottom: 8px }
+.coluna { background: var(--sunk); border-radius: var(--r); padding: 10px; display: grid; gap: 8px; align-content: start; min-width: 0 }
+.coluna header { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px }
+.cartao { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; display: grid; gap: 6px; min-width: 0 }
+.cartao .t { font-weight: 500; line-height: 1.35 }
+.cartao .meta { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center }
+.cartao .sub { height: 4px; background: var(--sunk); border-radius: 99px; overflow: hidden }
+.cartao .sub > i { display: block; height: 100%; background: var(--ok) }
+.vazio { color: var(--muted); font-size: .85rem; padding: 6px 4px }
+
+/* Árvore */
+.arvore details { border-left: 1px solid var(--line); padding-left: 14px; margin-left: 6px }
+.arvore > details { border-left: 0; padding-left: 0; margin-left: 0; background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--r); padding: 10px 14px }
+.arvore summary { cursor: pointer; padding: 6px 0; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; list-style: none }
+.arvore summary::-webkit-details-marker { display: none }
+.arvore summary::before { content: "▸"; color: var(--muted); font-size: .8rem; width: 1em }
+.arvore details[open] > summary::before { content: "▾" }
+.arvore .criterios { margin: 4px 0 8px 1.2em; padding: 0; color: var(--muted); font-size: .9rem; display: grid; gap: 4px }
+.arvore .criterios li { list-style: "✓ "; }
+.arvore .task { display: grid; gap: 4px; padding: 6px 0 8px 1.2em; border-top: 1px dashed var(--line) }
+.arvore .task .cab { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center }
+.arvore .subs { margin: 0; padding-left: 1.2em; font-size: .9rem; color: var(--muted) }
+.arvore .subs li.feito { color: var(--ink); list-style: "☑ " }
+.arvore .subs li { list-style: "☐ " }
+.arvore .verif { font: .8rem var(--f-mono); color: var(--muted); overflow-x: auto; white-space: pre; background: var(--sunk); padding: 4px 8px; border-radius: 4px }
+
+/* Roadmap */
+.roadmap { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; overflow-x: auto }
+.rm { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 8px 12px; min-width: 620px; align-items: center }
+.rm .eixo { position: relative; height: 30px; border-bottom: 1px solid var(--line) }
+.rm .eixo span { position: absolute; bottom: 4px; font: .72rem var(--f-mono); color: var(--muted); transform: translateX(-50%); white-space: nowrap }
+.rm .trilho { position: relative; height: 26px; background: var(--sunk); border-radius: 4px }
+.rm .seg { position: absolute; top: 3px; bottom: 3px; border-radius: 3px; background: var(--accent-soft); border: 1px solid var(--accent);
+  display: flex; align-items: center; padding: 0 6px; font: 500 .72rem var(--f-mono); color: var(--accent); overflow: hidden; white-space: nowrap }
+.rm .seg.feito { background: var(--ok-soft); border-color: var(--ok); color: var(--ok) }
+.rm .hoje { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--crit) }
+.rm .rot { font-size: .88rem; min-width: 0 }
+.sprints { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px }
+.sprint { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; display: grid; gap: 8px; min-width: 0 }
+.sprint ul { margin: 0; padding-left: 1.1em; font-size: .9rem; display: grid; gap: 2px }
+
+/* Tabelas */
+.tabela { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r) }
+table { border-collapse: collapse; width: 100%; font-size: .9rem }
+th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top }
+th { font: 500 .72rem var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--sunk) }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
+tr:last-child td { border-bottom: 0 }
+tfoot td { font-weight: 600; background: var(--sunk) }
+.duo { display: grid; gap: 3px; min-width: 120px }
+.duo i { display: block; height: 6px; border-radius: 99px }
+.duo .e { background: var(--line) }
+.duo .m { background: var(--accent) }
+
+/* Implantação */
+.passos { display: grid; gap: 12px; counter-reset: passo }
+.passo { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; display: grid; gap: 8px; min-width: 0 }
+.passo .cab { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center }
+.passo .ordem { font: 600 1rem var(--f-display); color: var(--accent); min-width: 1.6em }
+.passo pre { margin: 0; font: .82rem/1.5 var(--f-mono); background: var(--sunk); padding: 8px 10px; border-radius: 6px; overflow-x: auto }
+.passo dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; font-size: .9rem }
+.passo dt { color: var(--muted) }
+.passo dd { margin: 0; min-width: 0 }
+.evid { display: flex; flex-wrap: wrap; gap: 8px }
+.evid figure { margin: 0; display: grid; gap: 4px; max-width: 100% }
+.evid img { max-width: min(100%, 420px); border: 1px solid var(--line); border-radius: 6px; display: block }
+.evid figcaption { font: .75rem var(--f-mono); color: var(--muted) }
+footer { font-size: .8rem; color: var(--muted) }
+@media (max-width: 560px) { h1 { font-size: 1.4rem } .passo dl { grid-template-columns: 1fr } }
+@media (prefers-reduced-motion: no-preference) { .barra > i { transition: width .4s ease } }
+</style>
+
+<div class="wrap" id="app">
+  <p class="muted">Carregando o painel…</p>
+</div>
+
+<script id="dados" type="application/json">{"backlog": {"versao": 1, "atualizado_em": "2026-12-08", "epico": {"id": "E1", "titulo": "Coexistência WhatsApp: app Business + Cloud API no SmartZap", "objetivo": "O +55 85 99450-0880 da Criando Negocio com IA funciona ao mesmo tempo no app Business do celular e no SmartZap (IA, inbox e campanhas), com 6 meses de histórico importado e as respostas do dono visíveis no inbox.", "dono": "David", "repos": ["smartzap"], "spec": "specs/coexistencia-whatsapp/spec.md", "plano": "specs/coexistencia-whatsapp/plan.md", "prototipo_url": "https://claude.ai/artifact/7VmffPSPrieD8m1Y1UxUpo", "painel_url": "https://claude.ai/artifact/X5EMxg3jtTLNuGMCuCddb2", "repo_issues": "smartzap", "issue": null}, "wip_max": 3, "portoes": [{"id": "G1", "nome": "Regra de negócio aprovada", "quem": "David", "status": "aprovado", "obs": "\"aprovado, pode seguir para a spec e protótipo\" em 2026-12-08; RN-01..RN-13, P-2..P-6 com as recomendações."}, {"id": "G2", "nome": "Spec e protótipo aprovados", "quem": "David", "status": "aprovado", "obs": "\"aprovado, pode seguir com o plano e backlog\" em 2026-12-08."}, {"id": "G3", "nome": "Merge, deploy e SQL", "quem": "David", "status": "pendente", "obs": "Merge dos 8 PRs, migração do índice único, conferência do metaAppSecret, configuração na Meta (P-1)."}], "sprints": [], "features": [{"id": "F1", "titulo": "Conectar o número pelo app WhatsApp Business", "historias": [{"id": "H1", "titulo": "Como admin, quero conectar o número pelo app WhatsApp Business, para usar o SmartZap sem tirar o número do celular.", "criterios": ["CA-01 (RN-01): Dado um número no WhatsApp comum, Quando o admin tenta o fluxo de coexistência, Então o SmartZap mostra \"Use o app WhatsApp Business\" e nada é gravado em settings.", "CA-02 (RN-02): Dado o admin em Configurações > WhatsApp, Quando conclui o Embedded Signup, Então settings guarda phoneNumberId, businessAccountId e o token trocado no servidor em até 5 min, sem chamada a /register.", "CA-03 (RN-02): Dado o cadastro manual de token, Quando o admin salva, Então o fluxo atual segue igual e o painel não mostra \"coexistência ativa\".", "CA-04 (RN-03): Dado o onboarding concluído, Quando o SmartZap chama smb_app_data (contatos e histórico), Então os dois request_id ficam gravados com data e hora e a tela mostra \"Sincronizando histórico\".", "CA-05 (RN-03): Dado mais de 24 h desde o onboarding sem sync, Quando o admin abre a tela, Então o botão de sincronizar não aparece e o aviso diz \"Prazo de 24h da Meta encerrado\"."], "tasks": [{"id": "T4", "titulo": "Embedded Signup no servidor: troca do código, subscribed_apps, settings e pedido de sync", "repo": "smartzap", "camada": "Backend", "tipo": "Feature", "prioridade": "P1", "sprint": null, "estimativa_h": 4, "status": "Em revisão (PR)", "meta": "POST /api/whatsapp/coexistence/onboard troca o código pelo token, assina o app no WABA, grava phoneNumberId, businessAccountId, accessToken e coexistenceOnboardedAt via settingsDb.set, nunca chama /register, e chama smb_app_data (contatos e histórico) gravando os dois request_id.", "verificacao": "npx vitest run lib/whatsapp/coexistence/onboard.test.ts && npx tsc --noEmit", "teto_tentativas": 5, "subtasks": [{"titulo": "Rota POST com verifyApiKey/sessão e validação Zod do código", "feito": true}, {"titulo": "Troca code→token (Graph oauth/access_token) e subscribed_apps", "feito": true}, {"titulo": "Gravar settings pelo settingsDb.set (invalida settings:<chave> no Redis)", "feito": true}, {"titulo": "smb_app_data: sync de contatos e histórico, uma vez, só dentro de 24 h (RN-03)", "feito": true}, {"titulo": "Teste com fetch mockado: nenhuma chamada a /register (CA-02)", "feito": true}], "inicio": "2026-12-08", "pr": "smartzap#5", "tentativas": 1}, {"id": "T5", "titulo": "Tela Configurações > WhatsApp: botão do app Business e os 7 estados do protótipo", "repo": "smartzap", "camada": "Frontend", "tipo": "Feature", "prioridade": "P1", "sprint": null, "estimativa_h": 4, "status": "Em andamento", "meta": "Configurações > WhatsApp mostra o botão \"Conectar com o app WhatsApp Business\" (FB.login com featureType whatsapp_business_app_onboarding) e os 7 estados do protótipo, sem mudar o formulário manual de token.", "verificacao": "npx vitest run components/features/settings/CoexistenceSection.test.tsx && npx tsc --noEmit", "teto_tentativas": 5, "subtasks": [{"titulo": "Componente CoexistenceSection (puro) + hook controlador", "feito": false}, {"titulo": "Carregar o SDK da Meta e abrir o Embedded Signup v4+", "feito": false}, {"titulo": "Estados: não conectado, conectando, sincronizando, histórico importado, histórico recusado, prazo encerrado, desconectado", "feito": false}, {"titulo": "Print da tela (evidencia.sh pagina) conferido", "feito": false}], "inicio": "2026-12-08"}]}]}, {"id": "F2", "titulo": "Webhook seguro e roteado por campo", "historias": [{"id": "H2", "titulo": "Como dono do SmartZap, quero que o webhook só aceite eventos assinados pela Meta, para ninguém injetar mensagens falsas.", "criterios": ["CA-15 (RN-11): Dado o segredo no banco e não no env, Quando chega POST sem X-Hub-Signature-256, Então a resposta é 401 e nada é gravado.", "CA-16 (RN-11): Dado o segredo no banco, Quando chega POST com assinatura válida, Então a resposta é 200 e o evento é processado.", "CA-17 (RN-11): Dado nenhum segredo no banco nem no env, Quando chega qualquer POST, Então a resposta é recusa e o log registra \"webhook sem segredo configurado\"."], "tasks": [{"id": "T2", "titulo": "Webhook fail-closed com metaAppSecret do banco e roteador por change.field", "repo": "smartzap", "camada": "Backend", "tipo": "Fix", "prioridade": "P0", "sprint": null, "estimativa_h": 3, "status": "Em revisão (PR)", "meta": "verifyMetaWebhookSignature usa metaAppSecret do banco com META_APP_SECRET de reserva e recusa sem segredo (salvo WEBHOOK_SIGNATURE_MODE=open, para rollback); o laço de changes despacha history, smb_message_echoes, smb_app_state_sync e account_update para handlers próprios, sem mudar messages e statuses.", "verificacao": "npx vitest run lib/webhook-signature.test.ts lib/whatsapp/coexistence/router.test.ts && npx tsc --noEmit", "teto_tentativas": 5, "subtasks": [{"titulo": "Segredo do banco (lib/meta-app-credentials.ts) com env de reserva", "feito": true}, {"titulo": "Fail-closed + log \"webhook sem segredo configurado\" + chave de rollback", "feito": true}, {"titulo": "Roteador por change.field com handlers vazios para os 4 campos novos", "feito": true}, {"titulo": "Testes CA-15, CA-16, CA-17", "feito": true}], "inicio": "2026-12-08", "pr": "smartzap#4", "tentativas": 1}]}]}, {"id": "F3", "titulo": "Histórico de 6 meses no inbox", "historias": [{"id": "H3", "titulo": "Como atendente, quero ver o histórico do app no inbox, para saber o que já foi conversado com o cliente.", "criterios": ["CA-06 (RN-04): Dado webhook history com 3 conversas e 40 mensagens, Quando o SmartZap processa, Então as 40 entram em inbox_messages com payload.source = 'history', sem resposta da IA nem automação.", "CA-07 (RN-04): Dado mensagens de grupo no lote, Quando a Meta envia, Então nenhuma conversa de grupo é criada.", "CA-08 (RN-05): Dado que o dono recusou o histórico, Quando chega o erro 2593109, Então a tela mostra \"Histórico não compartilhado pelo dono\" e o resto segue funcionando."], "tasks": [{"id": "T3", "titulo": "Migração: índice único em inbox_messages.whatsapp_message_id", "repo": "smartzap", "camada": "Banco de dados", "tipo": "Feature", "prioridade": "P1", "sprint": null, "estimativa_h": 1, "status": "Em revisão (PR)", "meta": "Migração nova cria índice único parcial em inbox_messages(whatsapp_message_id) where not null, com a consulta de duplicatas documentada no topo do arquivo.", "verificacao": "ls supabase/migrations/ | grep -q coexistence_unique_wamid && grep -q 'CREATE UNIQUE INDEX' supabase/migrations/*coexistence_unique_wamid.sql", "teto_tentativas": 3, "subtasks": [{"titulo": "Arquivo de migração com CREATE UNIQUE INDEX IF NOT EXISTS", "feito": true}, {"titulo": "Consulta de duplicatas e rollback no comentário", "feito": true}], "pr": "smartzap#3", "tentativas": 1, "inicio": "2026-12-08"}, {"id": "T6", "titulo": "Importação do histórico em lotes pela fila e aviso do erro 2593109", "repo": "smartzap", "camada": "Backend", "tipo": "Feature", "prioridade": "P1", "sprint": null, "estimativa_h": 4, "status": "Backlog", "meta": "O handler history enfileira lotes no QStash; cada lote grava as mensagens com payload.source = 'history', ignora grupos e duplicatas, nunca chama a IA; o erro 2593109 grava coexistenceHistoryStatus = 'declined' em settings.", "verificacao": "npx vitest run lib/whatsapp/coexistence/history.test.ts && npx tsc --noEmit", "teto_tentativas": 5, "subtasks": [{"titulo": "Rota de lote chamada pelo QStash (assinatura do QStash conferida)", "feito": false}, {"titulo": "Mapear tipos fora do CHECK (sticker, reaction, location) para text + tipo original no payload", "feito": false}, {"titulo": "Dedupe pelo índice único (on conflict do nothing)", "feito": false}, {"titulo": "Erro 2593109 → status declined (CA-08)", "feito": false}, {"titulo": "Testes CA-06, CA-07, CA-08", "feito": false}]}]}]}, {"id": "F4", "titulo": "Respostas do celular no inbox", "historias": [{"id": "H4", "titulo": "Como dono no celular, quero que minhas respostas pelo app apareçam no inbox e calem a IA, para o cliente não receber duas respostas.", "criterios": ["CA-09 (RN-06): Dado uma conversa aberta no inbox, Quando o dono responde pelo celular, Então em até 10 s a mensagem aparece como saída \"enviada pelo app\" com payload.source = 'business_app'.", "CA-10 (RN-07): Dado a conversa em mode = bot, Quando chega eco do app, Então a conversa vai para mode = human sem prazo e a próxima mensagem do cliente não gera resposta da IA.", "CA-12 (RN-09): Dado que o dono adiciona um contato no app, Quando chega smb_app_state_sync com action = add, Então o contato existe em contacts com nome e telefone.", "CA-13 (RN-09): Dado action = remove para um contato com conversa, Quando o SmartZap processa, Então o contato ganha a tag \"removido no app\" e conversa e mensagens continuam lá.", "CA-19 (RN-13): Dado que a IA respondeu pelo SmartZap, Quando o eco dessa mensagem chega, Então o SmartZap não grava cópia (dedupe pelo id da Meta)."], "tasks": [{"id": "T1", "titulo": "Corrigir switchToHumanMode: 0 = nunca expira", "repo": "smartzap", "camada": "Backend", "tipo": "Fix", "prioridade": "P1", "sprint": null, "estimativa_h": 1, "status": "Em revisão (PR)", "meta": "switchToHumanMode com 0 (ou sem argumento) grava human_mode_expires_at = null e a conversa não volta sozinha para o bot; com N minutos grava agora + N.", "verificacao": "npx vitest run lib/inbox/inbox-db.human-mode.test.ts && npx tsc --noEmit", "teto_tentativas": 3, "subtasks": [{"titulo": "Ajustar inbox-db.ts:861", "feito": true}, {"titulo": "Conferir quem lê human_mode_expires_at (null = sem prazo)", "feito": true}, {"titulo": "Teste com 0 e com 30 minutos", "feito": true}], "pr": "smartzap#2", "tentativas": 1, "inicio": "2026-12-08"}, {"id": "T7", "titulo": "Ecos do app, modo humano e contatos sincronizados", "repo": "smartzap", "camada": "Backend", "tipo": "Feature", "prioridade": "P1", "sprint": null, "estimativa_h": 3, "status": "Backlog", "meta": "smb_message_echoes grava saída com payload.source = 'business_app' (sem duplicar id já gravado) e chama switchToHumanMode(0); smb_app_state_sync add faz upsert do contato e remove só põe a tag \"removido no app\"; o inbox mostra a etiqueta \"Enviada pelo app\".", "verificacao": "npx vitest run lib/whatsapp/coexistence/echoes.test.ts lib/whatsapp/coexistence/contacts-sync.test.ts && npx tsc --noEmit", "teto_tentativas": 5, "subtasks": [{"titulo": "Handler de eco + dedupe (CA-09, CA-19)", "feito": false}, {"titulo": "Modo humano sem prazo no eco (CA-10)", "feito": false}, {"titulo": "Handler de contatos add/remove (CA-12, CA-13)", "feito": false}, {"titulo": "Etiqueta \"Enviada pelo app\" no balão do inbox + print", "feito": false}]}]}]}, {"id": "F5", "titulo": "Operação segura do número em coexistência", "historias": [{"id": "H5", "titulo": "Como admin, quero que o SmartZap pare sozinho quando o número for desconectado e respeite os limites da Meta, para não perder mensagens nem ser bloqueado.", "criterios": ["CA-11 (RN-08): Dado o cliente que escreveu há 30 h e o dono que respondeu pelo app há 1 h, Quando o atendente tenta texto livre, Então o SmartZap avisa \"Fora da janela de 24h, use template\" e nada sai.", "CA-14 (RN-10): Dado o número conectado, Quando chega account_update com PARTNER_REMOVED, Então o status fica \"desconectado\", há alerta em account_alerts e campanhas agendadas não disparam.", "CA-18 (RN-12): Dado uma campanha de 1.000 contatos num número em coexistência, Quando dispara, Então em nenhum segundo saem mais de 20 mensagens."], "tasks": [{"id": "T8", "titulo": "PARTNER_REMOVED, aviso de janela de 24 h e teto de 20 mps", "repo": "smartzap", "camada": "Backend", "tipo": "Feature", "prioridade": "P1", "sprint": null, "estimativa_h": 4, "status": "Backlog", "meta": "account_update PARTNER_REMOVED grava coexistenceStatus = 'disconnected', cria alerta e faz o dispatch de campanha e a IA recusarem esse número; o envio livre do inbox é bloqueado fora de 24 h da última mensagem recebida; o limitador da campanha usa no máximo 20 mps quando a coexistência está ativa.", "verificacao": "npx vitest run lib/whatsapp/coexistence/partner-removed.test.ts lib/inbox/customer-service-window.test.ts lib/whatsapp/coexistence/throughput.test.ts && npx tsc --noEmit", "teto_tentativas": 5, "subtasks": [{"titulo": "Handler PARTNER_REMOVED + alerta + bloqueio de campanha e IA (CA-14)", "feito": false}, {"titulo": "Janela de 24 h antes do envio livre + aviso na tela (CA-11)", "feito": false}, {"titulo": "Teto de 20 mps no workflow/route.ts:1193 (CA-18)", "feito": false}, {"titulo": "Banner de desconectado na tela de campanhas + print", "feito": false}]}]}]}], "implantacao": [{"ordem": 1, "passo": "Mergear os 8 PRs do épico", "responsavel": "David", "tipo": "merge", "status": "pendente", "teste": {"descricao": "CI verde e verificação de cada task ok antes do merge", "resultado": "pendente", "data": null}, "evidencias": []}, {"ordem": 2, "passo": "Conferir duplicatas e aplicar a migração do índice único no smartzap-v7", "responsavel": "David", "tipo": "sql", "status": "pendente", "depende_de": [1], "comando": "select whatsapp_message_id, count(*) from inbox_messages where whatsapp_message_id is not null group by 1 having count(*) > 1;  -- deve voltar 0 linhas; depois rodar o arquivo da migração T3", "teste": {"descricao": "Índice existe e a consulta de duplicatas volta 0 linhas", "resultado": "pendente", "data": null}, "evidencias": [], "rollback": "drop index if exists uq_inbox_messages_whatsapp_msg_id;"}, {"ordem": 3, "passo": "Conferir o metaAppSecret do banco com um POST assinado antes do deploy", "responsavel": "David", "tipo": "teste", "status": "pendente", "depende_de": [1], "teste": {"descricao": "POST assinado com o segredo do app → 200; sem assinatura → 401", "resultado": "pendente", "data": null}, "evidencias": [], "rollback": "WEBHOOK_SIGNATURE_MODE=open na Vercel por até 24 h"}, {"ordem": 4, "passo": "Deploy na Vercel (automático no merge) e conferir o hash", "responsavel": "David", "tipo": "deploy", "status": "pendente", "depende_de": [2, 3], "teste": {"descricao": "Deployment de produção com o hash do último merge, sem erro em /api/webhook", "resultado": "pendente", "data": null}, "evidencias": [], "rollback": "Promover o deployment anterior na Vercel"}, {"ordem": 5, "passo": "Meta: Tech Provider/acesso avançado (P-1), campos do webhook (history, smb_message_echoes, smb_app_state_sync, account_update) e publicar o app 1627226575279532", "responsavel": "David", "tipo": "config", "status": "pendente", "depende_de": [4], "teste": {"descricao": "Painel do app mostra os 4 campos assinados e o app publicado", "resultado": "pendente", "data": null}, "evidencias": []}, {"ordem": 6, "passo": "Onboarding real do +55 85 99450-0880 pelo botão e teste de aceite CA-02 a CA-19", "responsavel": "David", "tipo": "teste", "status": "pendente", "depende_de": [5], "teste": {"descricao": "Consultas da seção Medição da spec batem com o esperado", "resultado": "pendente", "data": null}, "evidencias": []}]}, "resumo": {"tasks_total": 8, "tasks_concluidas": 0, "progresso_pct": 0.0, "subtasks_total": 31, "subtasks_feitas": 14, "por_status": {"Backlog": 3, "Pronto p/ iniciar": 0, "Em andamento": 1, "Em revisão (PR)": 4, "Mergeado": 0, "No ar": 0, "Bloqueado": 0, "Cancelado": 0}, "estimado_h": 24.0, "estimado_usd": 0.0, "medido_h": 0.0, "medido_tokens": 0, "medido_usd": 0.0, "tasks_com_medido": 0, "por_sprint": [], "por_feature": [{"id": "F1", "titulo": "Conectar o número pelo app WhatsApp Business", "tasks": 2, "concluidas": 0, "estimado_h": 8.0, "medido_h": 0.0, "medido_usd": 0.0, "tasks_medidas": 0, "progresso_pct": 0.0}, {"id": "F2", "titulo": "Webhook seguro e roteado por campo", "tasks": 1, "concluidas": 0, "estimado_h": 3.0, "medido_h": 0.0, "medido_usd": 0.0, "tasks_medidas": 0, "progresso_pct": 0.0}, {"id": "F3", "titulo": "Histórico de 6 meses no inbox", "tasks": 2, "concluidas": 0, "estimado_h": 5.0, "medido_h": 0.0, "medido_usd": 0.0, "tasks_medidas": 0, "progresso_pct": 0.0}, {"id": "F4", "titulo": "Respostas do celular no inbox", "tasks": 2, "concluidas": 0, "estimado_h": 4.0, "medido_h": 0.0, "medido_usd": 0.0, "tasks_medidas": 0, "progresso_pct": 0.0}, {"id": "F5", "titulo": "Operação segura do número em coexistência", "tasks": 1, "concluidas": 0, "estimado_h": 4.0, "medido_h": 0.0, "medido_usd": 0.0, "tasks_medidas": 0, "progresso_pct": 0.0}], "wip": {"max": 3, "prs_em_revisao": ["smartzap#2", "smartzap#3", "smartzap#4", "smartzap#5"], "estourado": true}, "avisos": ["WIP estourado: 4 PRs em revisão (limite 3): smartzap#2, smartzap#3, smartzap#4, smartzap#5"]}, "gerado_em": "2026-12-08 19:52"}</script>
+<script>
+(function () {
+  "use strict";
+  var D = JSON.parse(document.getElementById("dados").textContent);
+  var B = D.backlog, R = D.resumo;
+  var OWNER = (B.epico && B.epico.owner) || "criandonegocio";
+  var STATUS = ["Backlog", "Pronto p/ iniciar", "Em andamento", "Em revisão (PR)", "Mergeado", "No ar", "Bloqueado", "Cancelado"];
+  var COR = { "Backlog": "", "Pronto p/ iniciar": "s-info", "Em andamento": "s-accent", "Em revisão (PR)": "s-warn",
+    "Mergeado": "s-ok", "No ar": "s-ok", "Bloqueado": "s-crit", "Cancelado": "" };
+  var CONCLUIDO = { "Mergeado": 1, "No ar": 1 };
+  var ABAS = [["kanban", "Kanban"], ["arvore", "Árvore"], ["roadmap", "Roadmap"], ["custo", "Tempo e custo"], ["implantacao", "Implantação"]];
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function pill(txt, cls) { return '<span class="pill ' + (cls || "") + '">' + esc(txt) + "</span>"; }
+  function h(n) { return (Math.round(n * 10) / 10).toLocaleString("pt-BR") + " h"; }
+  function usd(n) { return "US$ " + Number(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function tok(n) { return n >= 1e6 ? (n / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mi" :
+    n >= 1e3 ? Math.round(n / 1e3).toLocaleString("pt-BR") + " mil" : String(n); }
+  function data(s) { if (!s) return "—"; var p = s.split("-"); return p[2] + "/" + p[1]; }
+  function prLink(pr) {
+    if (!pr) return "";
+    pr = String(pr);
+    if (/^https?:\/\//.test(pr)) { var m = pr.match(/\/([^/]+)\/pull\/(\d+)/); return '<a class="mono" href="' + esc(pr) + '">' + esc(m ? m[1] + "#" + m[2] : "PR") + "</a>"; }
+    var k = pr.split("#"); return '<a class="mono" href="https://github.com/' + OWNER + "/" + esc(k[0]) + "/pull/" + esc(k[1]) + '">' + esc(pr) + "</a>";
+  }
+  function semMedido() { return !R.tasks_com_medido; }
+  // Feature ou sprint sem nenhuma task medida mostra "sem dado", não 0.
+  function semDado(x) { return semMedido() || x.tasks_medidas === 0; }
+
+  var tasks = [];
+  (B.features || []).forEach(function (f) { (f.historias || []).forEach(function (hi) { (hi.tasks || []).forEach(function (t) {
+    tasks.push({ t: t, f: f, h: hi }); }); }); });
+
+  function cabecalho() {
+    var e = B.epico || {};
+    var portoes = (B.portoes || []).map(function (g) {
+      var c = g.status === "aprovado" ? "s-ok" : g.status === "reprovado" ? "s-crit" : g.status === "dispensado" ? "" : "s-warn";
+      return '<span title="' + esc(g.quem + (g.obs ? " — " + g.obs : "")) + '">' + pill(g.id + " " + g.nome + ": " + g.status, c) + "</span>";
+    }).join("");
+    var links = [];
+    if (e.prototipo_url) links.push('<a href="' + esc(e.prototipo_url) + '">Protótipo</a>');
+    if (e.spec) links.push('<span class="muted">Spec: <span class="mono">' + esc(e.spec) + "</span></span>");
+    if (e.issue) links.push('<span class="muted">Issue: <span class="mono">' + esc(e.issue) + "</span></span>");
+    var medidoH = semMedido() ? "sem dado" : h(R.medido_h);
+    var medidoUsd = semMedido() ? "sem dado" : usd(R.medido_usd);
+    var wipCls = R.wip.estourado ? "s-crit" : "s-ok";
+    return '<header class="epico">' +
+      '<div class="linha"><span class="eyebrow">Épico ' + esc(e.id) + "</span>" + '<span class="eyebrow">Atualizado ' + esc(B.atualizado_em) + "</span>" +
+      '<span class="eyebrow">Repos: ' + esc((e.repos || []).join(", ")) + "</span></div>" +
+      "<h1>" + esc(e.titulo) + "</h1>" +
+      '<p class="objetivo">' + esc(e.objetivo) + "</p>" +
+      '<div class="barra" role="progressbar" aria-valuenow="' + R.progresso_pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + R.progresso_pct + '%"></i></div>' +
+      '<div class="kpis">' +
+        kpi(R.progresso_pct.toLocaleString("pt-BR") + "%", "Concluído", R.tasks_concluidas + " de " + R.tasks_total + " tasks mergeadas") +
+        kpi(R.subtasks_feitas + "/" + R.subtasks_total, "Subtasks feitas", "") +
+        kpi(h(R.estimado_h), "Estimado", R.estimado_usd ? usd(R.estimado_usd) : "") +
+        kpi(medidoH, "Medido", semMedido() ? "sem medição ainda" : tok(R.medido_tokens) + " tokens") +
+        kpi(medidoUsd, "Custo medido", semMedido() ? "" : R.tasks_com_medido + " tasks medidas") +
+        kpi(R.wip.prs_em_revisao.length + " / " + R.wip.max, "PRs aguardando", pill(R.wip.estourado ? "WIP estourado" : "WIP ok", wipCls)) +
+      "</div>" +
+      '<div class="portoes">' + portoes + "</div>" +
+      (links.length ? '<div class="links">' + links.join("") + "</div>" : "") +
+    "</header>";
+  }
+  function kpi(v, rot, sub) { return '<div class="kpi"><span class="eyebrow">' + esc(rot) + "</span><b>" + esc(v) + "</b>" + (sub ? "<small>" + sub + "</small>" : "") + "</div>"; }
+
+  function cartao(x) {
+    var t = x.t, subs = t.subtasks || [], feitas = subs.filter(function (s) { return s.feito; }).length;
+    return '<article class="cartao">' +
+      '<div class="meta"><span class="tag">' + esc(t.id) + '</span><span class="tag prio-' + esc(t.prioridade) + '">' + esc(t.prioridade) + "</span>" +
+      (t.sprint ? '<span class="tag">' + esc(t.sprint) + "</span>" : "") + '<span class="tag">' + esc(t.repo) + "</span></div>" +
+      '<div class="t">' + esc(t.titulo) + "</div>" +
+      '<div class="meta muted" style="font-size:.8rem">' + esc(x.f.id + " · " + x.h.id) + " · " + esc(t.camada) + " · " + h(t.estimativa_h || 0) + (t.pr ? " · " + prLink(t.pr) : "") + "</div>" +
+      (subs.length ? '<div class="sub" title="' + feitas + " de " + subs.length + ' subtasks"><i style="width:' + (100 * feitas / subs.length) + '%"></i></div>' : "") +
+    "</article>";
+  }
+  function kanban() {
+    var cols = STATUS.filter(function (s) { return s !== "Cancelado" || R.por_status[s]; });
+    return '<div class="kanban">' + cols.map(function (s) {
+      var xs = tasks.filter(function (x) { return x.t.status === s; });
+      return '<section class="coluna" aria-label="' + esc(s) + '"><header>' + pill(s, COR[s]) + '<span class="num muted">' + xs.length + "</span></header>" +
+        (xs.length ? xs.map(cartao).join("") : '<p class="vazio">Nada aqui.</p>') + "</section>";
+    }).join("") + "</div>";
+  }
+
+  function arvore() {
+    return '<div class="arvore">' + (B.features || []).map(function (f) {
+      var pf = (R.por_feature || []).filter(function (p) { return p.id === f.id; })[0] || {};
+      return '<details open><summary><span class="tag">' + esc(f.id) + "</span><h3>" + esc(f.titulo) + "</h3>" +
+        '<span class="muted num">' + (pf.concluidas || 0) + "/" + (pf.tasks || 0) + " tasks · " + (pf.progresso_pct || 0).toLocaleString("pt-BR") + "%</span></summary>" +
+        (f.historias || []).map(function (hi) {
+          return '<details open><summary><span class="tag">' + esc(hi.id) + "</span><span>" + esc(hi.titulo) + "</span></summary>" +
+            '<ul class="criterios">' + (hi.criterios || []).map(function (c) { return "<li>" + esc(c) + "</li>"; }).join("") + "</ul>" +
+            (hi.tasks || []).map(function (t) {
+              var subs = t.subtasks || [];
+              return '<div class="task"><div class="cab"><span class="tag">' + esc(t.id) + "</span><strong>" + esc(t.titulo) + "</strong>" + pill(t.status, COR[t.status]) +
+                (t.pr ? prLink(t.pr) : "") + "</div>" +
+                '<div class="muted" style="font-size:.88rem">Meta: ' + esc(t.meta || "—") + " · teto " + esc(t.teto_tentativas || "—") + " tentativas" +
+                (t.tentativas ? " (usou " + esc(t.tentativas) + ")" : "") + "</div>" +
+                (t.verificacao ? '<div class="verif">$ ' + esc(t.verificacao) + "</div>" : "") +
+                (subs.length ? '<ul class="subs">' + subs.map(function (s) { return '<li class="' + (s.feito ? "feito" : "") + '">' + esc(s.titulo) + "</li>"; }).join("") + "</ul>" : "") +
+              "</div>";
+            }).join("") + "</details>";
+        }).join("") + "</details>";
+    }).join("") + "</div>";
+  }
+
+  function semSprint() {
+    // Épico M (sem sprint): progresso por feature no lugar da linha do tempo.
+    var linhas = (B.features || []).map(function (f) {
+      var xs = tasks.filter(function (x) { return x.f.id === f.id && x.t.status !== "Cancelado"; });
+      var ok = xs.filter(function (x) { return CONCLUIDO[x.t.status]; }).length;
+      var p = xs.length ? (100 * ok / xs.length) : 0;
+      return '<div class="rot"><span class="tag">' + esc(f.id) + "</span> " + esc(f.titulo) + '</div><div class="trilho">' +
+        '<div class="seg ' + (ok === xs.length && xs.length ? "feito" : "") + '" style="left:0;width:' + Math.max(p, 12).toFixed(2) + '%" title="' + ok + "/" + xs.length + ' tasks">' + ok + "/" + xs.length + "</div></div>";
+    }).join("");
+    return '<p class="muted">Épico sem sprint (tamanho M): progresso por feature.</p>' +
+      '<div class="roadmap"><div class="rm">' + linhas + "</div></div>";
+  }
+
+  function dia(s) { var p = s.split("-"); return Date.UTC(+p[0], +p[1] - 1, +p[2]) / 864e5; }
+  function roadmap() {
+    var sp = B.sprints || [];
+    if (!sp.length) return semSprint();
+    var ini = Math.min.apply(null, sp.map(function (s) { return dia(s.inicio); }));
+    var fim = Math.max.apply(null, sp.map(function (s) { return dia(s.fim); })) + 1;
+    function pct(d) { return (100 * (d - ini) / (fim - ini)).toFixed(2); }
+    var hoje = new Date(); var dHoje = Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()) / 864e5;
+    var marca = dHoje >= ini && dHoje <= fim ? '<i class="hoje" style="left:' + pct(dHoje) + '%" title="Hoje"></i>' : "";
+    var eixo = sp.map(function (s) { return '<span style="left:' + pct(dia(s.inicio)) + '%">' + data(s.inicio) + "</span>"; }).join("") +
+      '<span style="left:' + pct(fim - 1) + '%">' + data(sp[sp.length - 1].fim) + "</span>";
+    var linhas = (B.features || []).map(function (f) {
+      var segs = sp.map(function (s) {
+        var xs = tasks.filter(function (x) { return x.f.id === f.id && x.t.sprint === s.id && x.t.status !== "Cancelado"; });
+        if (!xs.length) return "";
+        var ok = xs.filter(function (x) { return CONCLUIDO[x.t.status]; }).length;
+        var l = pct(dia(s.inicio)), w = (pct(dia(s.fim) + 1) - l).toFixed(2);
+        return '<div class="seg ' + (ok === xs.length ? "feito" : "") + '" style="left:' + l + "%;width:" + w + '%" title="' + esc(s.nome + ": " + ok + "/" + xs.length) + '">' +
+          esc(s.id + " · " + ok + "/" + xs.length) + "</div>";
+      }).join("");
+      return '<div class="rot"><span class="tag">' + esc(f.id) + "</span> " + esc(f.titulo) + '</div><div class="trilho">' + segs + marca + "</div>";
+    }).join("");
+    var cards = (R.por_sprint || []).map(function (s) {
+      var xs = tasks.filter(function (x) { return x.t.sprint === s.id; });
+      return '<article class="sprint"><div class="cab"><span class="eyebrow">' + esc(s.id) + " · " + data(s.inicio) + " a " + data(s.fim) + "</span><h3>" + esc(s.nome) + "</h3></div>" +
+        '<p class="muted">' + esc(s.meta) + "</p>" +
+        '<p class="num">' + s.concluidas + "/" + s.tasks + " tasks · estimado " + h(s.estimado_h) + (semDado(s) ? "" : " · medido " + h(s.medido_h) + " · " + usd(s.medido_usd)) + "</p>" +
+        "<ul>" + xs.map(function (x) { return "<li>" + esc(x.t.id) + " " + esc(x.t.titulo) + " " + pill(x.t.status, COR[x.t.status]) + "</li>"; }).join("") + "</ul></article>";
+    }).join("");
+    return '<div class="roadmap"><div class="rm"><div></div><div class="eixo">' + eixo + "</div>" + linhas + "</div></div>" +
+      '<div class="sprints">' + cards + "</div>";
+  }
+
+  function custo() {
+    var sm = semMedido();
+    var max = Math.max.apply(null, (R.por_feature || []).map(function (f) { return Math.max(f.estimado_h, f.medido_h); }).concat([1]));
+    function linha(x, nome) {
+      return "<tr><td><span class=\"tag\">" + esc(x.id) + "</span> " + esc(nome) + "</td>" +
+        '<td class="n">' + x.concluidas + "/" + x.tasks + "</td>" +
+        '<td class="n">' + h(x.estimado_h) + "</td>" +
+        '<td class="n">' + (semDado(x) ? "sem dado" : h(x.medido_h)) + "</td>" +
+        '<td class="n">' + (semDado(x) ? "sem dado" : usd(x.medido_usd)) + "</td>" +
+        '<td><div class="duo" aria-hidden="true"><i class="e" style="width:' + (100 * x.estimado_h / max) + '%"></i><i class="m" style="width:' + (semDado(x) ? 0 : 100 * x.medido_h / max) + '%"></i></div></td></tr>';
+    }
+    var tot = '<tfoot><tr><td>Total</td><td class="n">' + R.tasks_concluidas + "/" + R.tasks_total + '</td><td class="n">' + h(R.estimado_h) +
+      '</td><td class="n">' + (sm ? "sem dado" : h(R.medido_h)) + '</td><td class="n">' + (sm ? "sem dado" : usd(R.medido_usd)) + "</td><td></td></tr></tfoot>";
+    var cab = '<thead><tr><th>Item</th><th class="n">Tasks</th><th class="n">Estimado</th><th class="n">Medido</th><th class="n">Custo</th><th>Estimado × medido</th></tr></thead>';
+    return (sm ? '<div class="aviso">Ainda sem medição. As horas, os tokens e o custo entram a cada PR, vindos do tokens_por_atividade.py do board. Nada aqui é estimado à mão.</div>' : "") +
+      "<h2>Por feature</h2>" +
+      '<div class="tabela"><table>' + cab + "<tbody>" + (R.por_feature || []).map(function (f) { return linha(f, f.titulo); }).join("") + "</tbody>" + tot + "</table></div>" +
+      "<h2>Por sprint</h2>" +
+      '<div class="tabela"><table>' + cab + "<tbody>" + (R.por_sprint || []).map(function (s) { return linha(s, s.nome); }).join("") + "</tbody></table></div>" +
+      '<p class="muted" style="font-size:.85rem">Barra cinza: estimado. Barra colorida: medido. Horas medidas são tempo do Claude; tokens e custo vêm das sessões.</p>';
+  }
+
+  function implantacao() {
+    var ps = (B.implantacao || []).slice().sort(function (a, b) { return a.ordem - b.ordem; });
+    var portoes = '<div class="tabela"><table><thead><tr><th>Portão</th><th>Quem</th><th>Status</th><th>Obs.</th></tr></thead><tbody>' +
+      (B.portoes || []).map(function (g) { return "<tr><td><span class=\"tag\">" + esc(g.id) + "</span> " + esc(g.nome) + "</td><td>" + esc(g.quem) + "</td><td>" +
+        pill(g.status, g.status === "aprovado" ? "s-ok" : g.status === "reprovado" ? "s-crit" : g.status === "dispensado" ? "" : "s-warn") + "</td><td>" + esc(g.obs || "") + "</td></tr>"; }).join("") +
+      "</tbody></table></div>";
+    if (!ps.length) return portoes + '<p class="vazio">Plano de implantação ainda sem passos. Ele é gerado ao fim do épico, na ordem em que uma pessoa executa.</p>';
+    var feitos = ps.filter(function (p) { return p.status === "feito"; }).length;
+    return portoes + '<p class="num"><strong>' + feitos + " de " + ps.length + "</strong> passos feitos. Siga na ordem; cada passo diz o teste já realizado e como desfazer.</p>" +
+      '<div class="passos">' + ps.map(function (p) {
+        var t = p.teste || {};
+        var rc = t.resultado === "ok" ? "s-ok" : t.resultado === "falhou" ? "s-crit" : "s-warn";
+        var sc = p.status === "feito" ? "s-ok" : p.status === "bloqueado" ? "s-crit" : "";
+        var ev = (p.evidencias || []).map(function (e) {
+          return /\.(png|jpe?g|webp|gif)$/i.test(e) ? '<figure><img src="' + esc(e) + '" alt="Evidência: ' + esc(e) + '" loading="lazy"><figcaption>' + esc(e) + "</figcaption></figure>" :
+            '<a class="mono" href="' + esc(e) + '">' + esc(e) + "</a>";
+        }).join("");
+        return '<article class="passo"><div class="cab"><span class="ordem">' + esc(p.ordem) + "</span><h3>" + esc(p.passo) + "</h3>" + pill(p.status, sc) + '<span class="tag">' + esc(p.tipo) + "</span></div>" +
+          "<dl><dt>Quem</dt><dd>" + esc(p.responsavel) + "</dd>" +
+          (p.depende_de && p.depende_de.length ? "<dt>Depois de</dt><dd>passo " + esc(p.depende_de.join(", ")) + "</dd>" : "") +
+          "<dt>Teste</dt><dd>" + esc(t.descricao || "—") + " " + pill(t.resultado || "pendente", rc) + (t.data ? ' <span class="muted mono">' + esc(t.data) + "</span>" : "") + "</dd>" +
+          (p.rollback ? "<dt>Desfazer</dt><dd>" + esc(p.rollback) + "</dd>" : "") + "</dl>" +
+          (p.comando ? "<pre>" + esc(p.comando) + "</pre>" : "") +
+          (t.saida ? "<pre>" + esc(t.saida) + "</pre>" : "") +
+          (ev ? '<div class="evid">' + ev + "</div>" : "") +
+        "</article>";
+      }).join("") + "</div>";
+  }
+
+  var RENDER = { kanban: kanban, arvore: arvore, roadmap: roadmap, custo: custo, implantacao: implantacao };
+  function atual() { var k = (location.hash || "").slice(1); return RENDER[k] ? k : "kanban"; }
+  function desenhar() {
+    var k = atual();
+    var av = R.avisos || [];
+    var avisos = av.length ? '<details class="avisos"><summary>' + av.length + (av.length === 1 ? " aviso" : " avisos") + " do backlog.py validar</summary><ul>" +
+      av.map(function (a) { return "<li>" + esc(a) + "</li>"; }).join("") + "</ul></details>" : "";
+    document.getElementById("app").innerHTML = cabecalho() +
+      '<nav class="abas" aria-label="Visões do épico">' + ABAS.map(function (a) {
+        return '<a href="#' + a[0] + '"' + (a[0] === k ? ' aria-current="page"' : "") + ">" + a[1] + "</a>"; }).join("") + "</nav>" +
+      avisos + '<section class="aba">' + RENDER[k]() + "</section>" +
+      "<footer>Gerado em " + esc(D.gerado_em) + " a partir de backlog.json pelo backlog.py (skill sdd-entrega). Não edite este HTML à mão.</footer>";
+  }
+  window.addEventListener("hashchange", desenhar);
+  desenhar();
+})();
+</script>

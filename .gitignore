@@ -64,9 +64,9 @@ yarn-debug.log*
 .github/prompts/
 .github/copilot-instructions.md
 
-# Backups and specs (dev artifacts)
+# Backups (dev artifacts)
 _backup/
-specs/
+# specs/ é versionado: specs SDD (spec, regras, plano, backlog) vão no PR
 
 # Docs
 # (Mantido versionado para distribuição/guia. Se precisar ignorar algo específico,
