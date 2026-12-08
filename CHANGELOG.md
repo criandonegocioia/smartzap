@@ -6,6 +6,11 @@ O formato é baseado em **[Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ## [Unreleased]
 
+### Documentação — 2026-12-08: spec da coexistência WhatsApp (app Business + Cloud API)
+- **O que muda:** nova pasta `specs/coexistencia-whatsapp/` com spec, regras (RN-01..RN-13, CA-01..CA-19), plano, backlog (8 tasks) e painel. `specs/` deixa de ser ignorada no `.gitignore`.
+- **Por quê:** o +55 85 99450-0880 da Criando Negocio com IA vai funcionar ao mesmo tempo no app WhatsApp Business e no SmartZap (épico SDD, G1 e G2 aprovados em 2026-12-08).
+- **Deploy pendente:** nenhum. Só documentação; nenhum código, SQL ou configuração muda neste PR.
+
 ### Added
 
 #### WhatsApp Flows (MiniApps Dinâmicos)
