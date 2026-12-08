@@ -10,6 +10,10 @@ O formato é baseado em **[Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 - **O que muda:** migração `20261208000000_coexistence_unique_wamid.sql` cria índice único parcial em `inbox_messages(whatsapp_message_id)`.
 - **Por quê:** o histórico importado e os ecos do app não podem entrar em dobro (RN-04, RN-13).
 - **Deploy pendente:** SQL manual no Supabase smartzap-v7 (David): rodar a consulta de duplicatas do topo do arquivo (deve voltar 0) e depois a migração. Rollback no mesmo arquivo. O deploy da Vercel não aplica migração em banco existente; o instalador só roda `supabase/migrations/` em instalação nova (sem a tabela `settings`).
+### Documentação — 2026-12-08: spec da coexistência WhatsApp (app Business + Cloud API)
+- **O que muda:** nova pasta `specs/coexistencia-whatsapp/` com spec, regras (RN-01..RN-13, CA-01..CA-19), plano, backlog (8 tasks) e painel. `specs/` deixa de ser ignorada no `.gitignore`.
+- **Por quê:** o +55 85 99450-0880 da Criando Negocio com IA vai funcionar ao mesmo tempo no app WhatsApp Business e no SmartZap (épico SDD, G1 e G2 aprovados em 2026-12-08).
+- **Deploy pendente:** nenhum. Só documentação; nenhum código, SQL ou configuração muda neste PR.
 
 ### Added
 
