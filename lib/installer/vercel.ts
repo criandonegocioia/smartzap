@@ -13,6 +13,9 @@ type VercelProject = {
   id: string;
   name: string;
   accountId?: string;
+  ownerId?: string;
+  framework?: string | null;
+  nodeVersion?: string | null;
   alias?: { domain: string }[];
   targets?: {
     production?: {
@@ -20,6 +23,15 @@ type VercelProject = {
     };
   };
 };
+
+export interface ResolvedVercelProject {
+  projectId: string;
+  projectName: string;
+  teamId?: string;
+  framework?: string | null;
+  nodeVersion?: string | null;
+  totalProjects: number;
+}
 
 type VercelEnv = {
   id: string;
@@ -198,12 +210,120 @@ export async function listVercelProjects(
   teamId?: string
 ): Promise<VercelProject[]> {
   const data = await vercelFetch<{ projects?: VercelProject[] }>(
-    '/v9/projects',
+    '/v9/projects?limit=100',
     token,
     {},
     teamId
   );
   return data.projects ?? [];
+}
+
+function normalizeHostDomain(domain?: string | null): string {
+  if (!domain) return '';
+  const first = domain.split(',')[0]?.trim().toLowerCase() ?? '';
+  return first.replace(/:\d+$/, '').replace(/^www\./, '');
+}
+
+function projectMatchesDomain(project: VercelProject, normalizedDomain: string): boolean {
+  if (!normalizedDomain) return false;
+  const projectAliases =
+    project.alias?.map((a) => a.domain.toLowerCase()) ?? [];
+  const targetAliases =
+    project.targets?.production?.alias?.map((a) => a.toLowerCase()) ?? [];
+  const vercelDefault = `${project.name.toLowerCase()}.vercel.app`;
+  return (
+    projectAliases.includes(normalizedDomain) ||
+    targetAliases.includes(normalizedDomain) ||
+    vercelDefault === normalizedDomain
+  );
+}
+
+/**
+ * Resolve o projeto Vercel atual considerando conta pessoal e todos os teams,
+ * priorizando:
+ * 1. `currentProjectId` / `process.env.VERCEL_PROJECT_ID`
+ * 2. Match exato pelo domínio/alias da requisição
+ * 3. Fallback para nome contendo "smartzap" ou primeiro projeto encontrado
+ */
+export async function resolveCurrentVercelProject(params: {
+  token: string;
+  domain?: string | null;
+  currentProjectId?: string | null;
+}): Promise<ResolvedVercelProject> {
+  const { token } = params;
+  const personalProjects = await listVercelProjects(token);
+
+  const candidatesById = new Map<
+    string,
+    { project: VercelProject; teamId?: string }
+  >();
+
+  for (const project of personalProjects) {
+    const inferredTeamId =
+      project.accountId && project.ownerId && project.accountId !== project.ownerId
+        ? project.accountId
+        : undefined;
+    candidatesById.set(project.id, { project, teamId: inferredTeamId });
+  }
+
+  try {
+    const teams = await listVercelTeams(token);
+    for (const team of teams) {
+      if (!team?.id) continue;
+      try {
+        const teamProjects = await listVercelProjects(token, team.id);
+        for (const project of teamProjects) {
+          if (!candidatesById.has(project.id)) {
+            candidatesById.set(project.id, { project, teamId: team.id });
+          }
+        }
+      } catch {
+        // Ignora falha pontual de escopo em um team específico
+      }
+    }
+  } catch {
+    // Ignora falha ao listar teams; mantém projetos pessoais
+  }
+
+  const candidates = Array.from(candidatesById.values());
+  if (candidates.length === 0) {
+    throw new Error('Nenhum projeto encontrado na Vercel. Crie um projeto primeiro.');
+  }
+
+  const targetProjectId =
+    params.currentProjectId?.trim() || process.env.VERCEL_PROJECT_ID?.trim() || '';
+  const normalizedDomain = normalizeHostDomain(params.domain);
+
+  let matched = targetProjectId
+    ? candidates.find((c) => c.project.id === targetProjectId)
+    : undefined;
+
+  if (
+    !matched &&
+    normalizedDomain &&
+    normalizedDomain !== 'localhost' &&
+    normalizedDomain !== '127.0.0.1'
+  ) {
+    matched = candidates.find((c) =>
+      projectMatchesDomain(c.project, normalizedDomain)
+    );
+  }
+
+  if (!matched) {
+    matched =
+      candidates.find((c) =>
+        c.project.name.toLowerCase().includes('smartzap')
+      ) ?? candidates[0];
+  }
+
+  return {
+    projectId: matched.project.id,
+    projectName: matched.project.name,
+    teamId: matched.teamId,
+    framework: matched.project.framework ?? null,
+    nodeVersion: matched.project.nodeVersion ?? null,
+    totalProjects: candidates.length,
+  };
 }
 
 async function listProjectEnvs(

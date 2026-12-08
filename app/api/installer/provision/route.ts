@@ -23,7 +23,13 @@ import { z } from 'zod';
 import { fetchWithTimeout } from '@/lib/installer/fetch-with-timeout';
 import { runSchemaMigration, checkSchemaApplied } from '@/lib/installer/migrations';
 import { bootstrapInstance } from '@/lib/installer/bootstrap';
-import { triggerProjectRedeploy, upsertProjectEnvs, waitForVercelDeploymentReady, disableDeploymentProtection } from '@/lib/installer/vercel';
+import {
+  triggerProjectRedeploy,
+  upsertProjectEnvs,
+  waitForVercelDeploymentReady,
+  disableDeploymentProtection,
+  resolveCurrentVercelProject,
+} from '@/lib/installer/vercel';
 import {
   resolveSupabaseApiKeys,
   resolveSupabaseDbUrl,
@@ -143,37 +149,19 @@ function isDbConnectionError(err: unknown): boolean {
   );
 }
 
-async function validateVercelToken(token: string): Promise<{ projectId: string; projectName: string; teamId?: string }> {
-  // List projects to validate token and find smartzap project
-  const res = await fetchWithTimeout('https://api.vercel.com/v9/projects?limit=100', {
-    headers: { Authorization: `Bearer ${token}` },
+async function validateVercelToken(
+  token: string,
+  requestHost?: string
+): Promise<{ projectId: string; projectName: string; teamId?: string }> {
+  const resolved = await resolveCurrentVercelProject({
+    token,
+    domain: requestHost,
   });
 
-  if (!res.ok) {
-    if (res.status === 401 || res.status === 403) {
-      throw new Error('Token Vercel inválido ou sem permissões. Verifique em vercel.com/account/tokens.');
-    }
-    const error = await res.json().catch(() => ({}));
-    throw new Error(error.error?.message || 'Erro ao validar token Vercel');
-  }
-
-  const data = await res.json();
-  const projects = data.projects || [];
-
-  // Find smartzap project or use first
-  let project = projects.find((p: { name: string }) => p.name.toLowerCase().includes('smartzap'));
-  if (!project && projects.length > 0) {
-    project = projects[0];
-  }
-
-  if (!project) {
-    throw new Error('Nenhum projeto encontrado na Vercel. Crie um projeto primeiro.');
-  }
-
   return {
-    projectId: project.id,
-    projectName: project.name,
-    teamId: project.accountId !== project.ownerId ? project.accountId : undefined,
+    projectId: resolved.projectId,
+    projectName: resolved.projectName,
+    teamId: resolved.teamId,
   };
 }
 
@@ -376,6 +364,8 @@ export async function POST(req: Request) {
 
   console.log('[provision] ✅ Payload válido');
   const { identity, vercel, supabase, qstash, redis } = parsed.data;
+  const requestHost =
+    req.headers.get('x-forwarded-host') || req.headers.get('host') || undefined;
 
   // Create SSE stream
   const encoder = new TextEncoder();
@@ -410,7 +400,7 @@ export async function POST(req: Request) {
         subtitle: step1.subtitle,
       });
 
-      vercelProject = await validateVercelToken(vercel.token);
+      vercelProject = await validateVercelToken(vercel.token, requestHost);
       console.log('[provision] ✅ Step 1/12: Validate Vercel - COMPLETO', { projectId: vercelProject.projectId, projectName: vercelProject.projectName });
       stepIndex++;
 

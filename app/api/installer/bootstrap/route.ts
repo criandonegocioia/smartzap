@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { resolveCurrentVercelProject } from '@/lib/installer/vercel';
 
 /**
  * POST /api/installer/bootstrap
  *
- * Valida token Vercel e descobre o projeto automaticamente.
+ * Valida token Vercel e descobre o projeto atual (conta pessoal ou teams)
+ * por VERCEL_PROJECT_ID / domínio da requisição.
  * Usado no step 2 do wizard de instalação.
  */
 export async function POST(req: NextRequest) {
   try {
-    const { token } = await req.json();
+    const { token, domain } = await req.json();
 
     if (!token || typeof token !== 'string') {
       return NextResponse.json(
@@ -17,78 +19,50 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1. Validar token listando projetos
-    const projectsRes = await fetch('https://api.vercel.com/v9/projects', {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
+    const requestDomain =
+      (typeof domain === 'string' && domain.trim()) ||
+      req.headers.get('x-forwarded-host') ||
+      req.headers.get('host') ||
+      undefined;
 
-    if (!projectsRes.ok) {
-      const errorData = await projectsRes.json().catch(() => ({}));
+    try {
+      const resolved = await resolveCurrentVercelProject({
+        token,
+        domain: requestDomain,
+      });
 
-      if (projectsRes.status === 401 || projectsRes.status === 403) {
-        return NextResponse.json(
-          { error: 'Token inválido ou sem permissões' },
-          { status: 401 }
-        );
-      }
+      return NextResponse.json({
+        success: true,
+        project: {
+          id: resolved.projectId,
+          name: resolved.projectName,
+          teamId: resolved.teamId ?? null,
+          framework: resolved.framework ?? null,
+          nodeVersion: resolved.nodeVersion ?? null,
+        },
+        totalProjects: resolved.totalProjects,
+      });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Erro ao validar token';
 
-      return NextResponse.json(
-        { error: errorData.error?.message || 'Erro ao validar token' },
-        { status: projectsRes.status }
-      );
-    }
-
-    const projectsData = await projectsRes.json();
-    const projects = projectsData.projects || [];
-
-    // 2. Tentar detectar projeto SmartZap
-    // Prioridade: nome contém "smartzap", ou primeiro projeto encontrado
-    let detectedProject = projects.find((p: { name: string }) =>
-      p.name.toLowerCase().includes('smartzap')
-    );
-
-    // Se não encontrou por nome, pega o primeiro
-    if (!detectedProject && projects.length > 0) {
-      detectedProject = projects[0];
-    }
-
-    // 3. Se encontrou projeto, buscar mais detalhes
-    if (detectedProject) {
-      const projectDetails = await fetch(
-        `https://api.vercel.com/v9/projects/${detectedProject.id}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
-      if (projectDetails.ok) {
-        const details = await projectDetails.json();
+      if (message.includes('Nenhum projeto encontrado')) {
         return NextResponse.json({
           success: true,
-          project: {
-            id: details.id,
-            name: details.name,
-            teamId: details.teamId || null,
-            framework: details.framework || null,
-            nodeVersion: details.nodeVersion || null,
-          },
-          totalProjects: projects.length,
+          project: null,
+          totalProjects: 0,
+          message: 'Token válido, mas nenhum projeto encontrado',
         });
       }
+
+      const isAuthError =
+        /inválido|expired|expirado|permissão|authorized|escopo/i.test(message);
+
+      return NextResponse.json(
+        { error: message },
+        { status: isAuthError ? 401 : 400 }
+      );
     }
-
-    // Token válido mas sem projetos
-    return NextResponse.json({
-      success: true,
-      project: null,
-      totalProjects: projects.length,
-      message: 'Token válido, mas nenhum projeto encontrado',
-    });
-
   } catch (error) {
     console.error('[installer/bootstrap] Erro:', error);
     return NextResponse.json(
