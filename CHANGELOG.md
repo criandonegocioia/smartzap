@@ -6,6 +6,11 @@ O formato é baseado em **[Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ## [Unreleased]
 
+### Added — 2026-12-08: onboarding da coexistência no servidor (T4 coexistência)
+- **O que muda:** nova rota `POST /api/whatsapp/coexistence/onboard`: troca o código do Embedded Signup pelo token no servidor, assina o app no WABA, grava as credenciais em `settings` (cache Redis `settings:<chave>` invalidado pelo `settingsDb.set`) sem chamar `/register`, e pede uma vez a sincronização de contatos e histórico (`smb_app_data`), só dentro de 24 h.
+- **Por quê:** a Meta só permite coexistência (app Business + Cloud API) pelo Embedded Signup (RN-02, RN-03).
+- **Deploy pendente:** nenhum SQL. Depende de `metaAppId`/`metaAppSecret` em `settings` e do app Meta ser Tech Provider (P-1) para o teste real.
+
 ### Added
 
 #### WhatsApp Flows (MiniApps Dinâmicos)
