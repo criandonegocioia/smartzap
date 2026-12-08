@@ -6,6 +6,11 @@ O formato é baseado em **[Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ## [Unreleased]
 
+### Fix — 2026-12-08: modo humano sem prazo (T1 coexistência)
+- **O que muda:** `switchToHumanMode` com 0 ou sem argumento deixa `human_mode_expires_at` nulo (nunca expira); com N minutos expira em N minutos.
+- **Por quê:** o padrão 0 gravava "expira agora" e a IA voltava na hora. Necessário para a coexistência (P-5).
+- **Deploy pendente:** nenhum SQL; vai no deploy normal da Vercel.
+
 ### Added
 
 #### WhatsApp Flows (MiniApps Dinâmicos)
