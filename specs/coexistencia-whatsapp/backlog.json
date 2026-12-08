@@ -152,29 +152,31 @@
               "prioridade": "P0",
               "sprint": null,
               "estimativa_h": 3,
-              "status": "Em andamento",
+              "status": "Em revisão (PR)",
               "meta": "verifyMetaWebhookSignature usa metaAppSecret do banco com META_APP_SECRET de reserva e recusa sem segredo (salvo WEBHOOK_SIGNATURE_MODE=open, para rollback); o laço de changes despacha history, smb_message_echoes, smb_app_state_sync e account_update para handlers próprios, sem mudar messages e statuses.",
               "verificacao": "npx vitest run lib/webhook-signature.test.ts lib/whatsapp/coexistence/router.test.ts && npx tsc --noEmit",
               "teto_tentativas": 5,
               "subtasks": [
                 {
                   "titulo": "Segredo do banco (lib/meta-app-credentials.ts) com env de reserva",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Fail-closed + log \"webhook sem segredo configurado\" + chave de rollback",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Roteador por change.field com handlers vazios para os 4 campos novos",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Testes CA-15, CA-16, CA-17",
-                  "feito": false
+                  "feito": true
                 }
               ],
-              "inicio": "2026-12-08"
+              "inicio": "2026-12-08",
+              "pr": "smartzap#4",
+              "tentativas": 1
             }
           ]
         }
