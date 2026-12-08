@@ -6,6 +6,8 @@ import { TokenInput } from '../TokenInput';
 import { ValidatingOverlay } from '../ValidatingOverlay';
 import { SuccessCheckmark } from '../SuccessCheckmark';
 import { VALIDATION, normalizeToken } from '@/lib/installer/types';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import type { FormProps } from './types';
 
 /**
@@ -18,6 +20,7 @@ export function RedisForm({ data, onComplete, onBack, showBack }: FormProps) {
   const [validating, setValidating] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hasUserEdited, setHasUserEdited] = useState(false);
   const autoValidateTimer = useRef<NodeJS.Timeout | null>(null);
   const validateInFlightRef = useRef(false);
 
@@ -87,13 +90,13 @@ export function RedisForm({ data, onComplete, onBack, showBack }: FormProps) {
     });
   };
 
-  // Auto-validar quando ambos campos estiverem válidos
+  // Auto-validar apenas após edição real do usuário (evita loop ao voltar de erro)
   useEffect(() => {
     if (autoValidateTimer.current) {
       clearTimeout(autoValidateTimer.current);
     }
 
-    if (canValidate && !validating && !validateInFlightRef.current && !success && !error) {
+    if (hasUserEdited && canValidate && !validating && !validateInFlightRef.current && !success && !error) {
       autoValidateTimer.current = setTimeout(() => {
         handleValidate();
       }, 800);
@@ -104,7 +107,7 @@ export function RedisForm({ data, onComplete, onBack, showBack }: FormProps) {
         clearTimeout(autoValidateTimer.current);
       }
     };
-  }, [restUrl, restToken, canValidate, validating, success, error, handleValidate]);
+  }, [hasUserEdited, restUrl, restToken, canValidate, validating, success, error, handleValidate]);
 
   if (success) {
     return (
@@ -146,12 +149,13 @@ export function RedisForm({ data, onComplete, onBack, showBack }: FormProps) {
         <TokenInput
           value={restUrl}
           onChange={(val) => {
+            setHasUserEdited(true);
             setRestUrl(val);
             setError(null);
           }}
           placeholder="https://xxx-xxx.upstash.io"
           validating={false}
-          success={isValidUrl && restUrl.length > 0}
+          success={success}
           error={restUrl.length > 0 && !isValidUrl ? 'Formato: https://xxx.upstash.io' : undefined}
           minLength={20}
           showCharCount={false}
@@ -169,12 +173,13 @@ export function RedisForm({ data, onComplete, onBack, showBack }: FormProps) {
         <TokenInput
           value={restToken}
           onChange={(val) => {
+            setHasUserEdited(true);
             setRestToken(val);
             setError(null);
           }}
           placeholder="AXxxxxxxxxxxxxxxxxxxxx"
           validating={false}
-          success={isValidToken && restToken.length > 0}
+          success={success}
           error={error || (restToken.length > 0 && !isValidToken ? 'Token deve ter 30+ caracteres alfanuméricos' : undefined)}
           minLength={VALIDATION.REDIS_TOKEN_MIN_LENGTH}
           showCharCount={false}
@@ -182,11 +187,26 @@ export function RedisForm({ data, onComplete, onBack, showBack }: FormProps) {
         />
       </div>
 
-      {/* Status de validação automática */}
+      {/* Status de validação automática ou botão manual quando pré-preenchido */}
       {canValidate && !validating && !success && !error && (
-        <p className="text-xs font-mono text-[var(--br-neon-pink)] text-center animate-pulse">
-          Validando automaticamente...
-        </p>
+        hasUserEdited ? (
+          <p className="text-xs font-mono text-[var(--br-neon-pink)] text-center animate-pulse">
+            Validando automaticamente...
+          </p>
+        ) : (
+          <Button
+            type="button"
+            onClick={handleValidate}
+            className={cn(
+              'w-full font-mono uppercase text-xs',
+              'bg-[var(--br-neon-pink)] hover:bg-[var(--br-neon-pink)]/80',
+              'text-[var(--br-void-black)] font-bold',
+              'transition-all duration-200'
+            )}
+          >
+            Validar e iniciar
+          </Button>
+        )
       )}
 
       {/* Collapsible help - esconde durante validação */}

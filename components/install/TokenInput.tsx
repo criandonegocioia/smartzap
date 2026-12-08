@@ -104,14 +104,16 @@ export const TokenInput = forwardRef<HTMLInputElement, TokenInputProps>(
   ) {
     const [showValue, setShowValue] = useState(false);
     const [justPasted, setJustPasted] = useState(false);
+    const [hasUserEdited, setHasUserEdited] = useState(false);
     const internalRef = useRef<HTMLInputElement>(null);
     const inputRef = (ref as React.RefObject<HTMLInputElement>) || internalRef;
 
     const colors = getAccentColors(accentColor);
 
-    // Auto-submit quando atingir tamanho
+    // Auto-submit apenas após edição/paste real do usuário (evita loop com valor pré-preenchido)
     useEffect(() => {
       if (
+        hasUserEdited &&
         autoSubmitLength &&
         value.length >= autoSubmitLength &&
         !validating &&
@@ -122,10 +124,11 @@ export const TokenInput = forwardRef<HTMLInputElement, TokenInputProps>(
         const timer = setTimeout(onAutoSubmit, 800);
         return () => clearTimeout(timer);
       }
-    }, [value, autoSubmitLength, validating, error, success, onAutoSubmit]);
+    }, [hasUserEdited, value, autoSubmitLength, validating, error, success, onAutoSubmit]);
 
     // Feedback visual de paste
-    const handlePaste = (e: ClipboardEvent<HTMLInputElement>) => {
+    const handlePaste = (_e: ClipboardEvent<HTMLInputElement>) => {
+      setHasUserEdited(true);
       setJustPasted(true);
       setTimeout(() => setJustPasted(false), 1500);
     };
@@ -193,8 +196,23 @@ export const TokenInput = forwardRef<HTMLInputElement, TokenInputProps>(
             ref={inputRef}
             type={!masked || showValue ? 'text' : 'password'}
             value={value}
-            onChange={(e) => onChange(e.target.value)}
+            onChange={(e) => {
+              setHasUserEdited(true);
+              onChange(e.target.value);
+            }}
             onPaste={handlePaste}
+            onKeyDown={(e) => {
+              if (
+                e.key === 'Enter' &&
+                !validating &&
+                !success &&
+                onAutoSubmit &&
+                value.length >= (autoSubmitLength ?? minLength)
+              ) {
+                e.preventDefault();
+                onAutoSubmit();
+              }
+            }}
             placeholder={placeholder}
             disabled={isDisabled}
             className={cn(

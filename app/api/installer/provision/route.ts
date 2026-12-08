@@ -21,6 +21,7 @@
 
 import { z } from 'zod';
 import { fetchWithTimeout } from '@/lib/installer/fetch-with-timeout';
+import { validateQStashToken as validateQStashTokenShared } from '@/lib/installer/qstash';
 import { runSchemaMigration, checkSchemaApplied } from '@/lib/installer/migrations';
 import { bootstrapInstance } from '@/lib/installer/bootstrap';
 import {
@@ -165,31 +166,17 @@ async function validateVercelToken(
   };
 }
 
-async function validateQStashToken(token: string): Promise<void> {
-  // Detecta região via JWT (mesmo padrão de /api/installer/qstash/validate)
-  let qstashBaseUrl = 'https://qstash.upstash.io';
-  try {
-    const payloadB64 = token.split('.')[1];
-    if (payloadB64) {
-      const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString());
-      if (payload.iss && typeof payload.iss === 'string') {
-        qstashBaseUrl = payload.iss.replace(/\/$/, '');
-      }
-    }
-  } catch {
-    // JWT indecodificável: usa fallback genérico
+async function validateQStashToken(
+  token: string
+): Promise<{ baseUrl: string; normalizedToken: string }> {
+  const result = await validateQStashTokenShared(token);
+  if (!result.ok) {
+    throw new Error(result.error);
   }
-
-  const res = await fetchWithTimeout(`${qstashBaseUrl}/v2/schedules`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-
-  if (!res.ok) {
-    if (res.status === 401 || res.status === 403) {
-      throw new Error('Token QStash inválido. Copie o QSTASH_TOKEN do console Upstash → QStash → Details.');
-    }
-    throw new Error('Erro ao validar token QStash');
-  }
+  return {
+    baseUrl: result.baseUrl,
+    normalizedToken: result.normalizedToken,
+  };
 }
 
 async function validateRedisCredentials(url: string, token: string): Promise<void> {
@@ -568,8 +555,10 @@ export async function POST(req: Request) {
         subtitle: step6.subtitle,
       });
 
-      await validateQStashToken(qstash.token);
-      console.log('[provision] ✅ Step 6/12: Validate QStash - COMPLETO');
+      const qstashValidated = await validateQStashToken(qstash.token);
+      console.log('[provision] ✅ Step 6/12: Validate QStash - COMPLETO', {
+        baseUrl: qstashValidated.baseUrl,
+      });
       stepIndex++;
 
       // Step 7: Validate Redis
@@ -603,7 +592,8 @@ export async function POST(req: Request) {
         { key: 'NEXT_PUBLIC_SUPABASE_URL', value: supabaseProject.projectUrl, targets: [...envTargets] },
         { key: 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', value: anonKey, targets: [...envTargets] },
         { key: 'SUPABASE_SECRET_KEY', value: serviceRoleKey, targets: [...envTargets] },
-        { key: 'QSTASH_TOKEN', value: qstash.token, targets: [...envTargets] },
+        { key: 'QSTASH_TOKEN', value: qstashValidated.normalizedToken, targets: [...envTargets] },
+        { key: 'QSTASH_URL', value: qstashValidated.baseUrl, targets: [...envTargets] },
         { key: 'UPSTASH_REDIS_REST_URL', value: redis.restUrl, targets: [...envTargets] },
         { key: 'UPSTASH_REDIS_REST_TOKEN', value: redis.restToken, targets: [...envTargets] },
         { key: 'MASTER_PASSWORD', value: passwordHash, targets: [...envTargets] },

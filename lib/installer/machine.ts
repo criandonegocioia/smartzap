@@ -181,11 +181,21 @@ export function installReducer(state: InstallState, action: InstallAction): Inst
 
       // Calcula direção baseado no step atual (error não tem step, assume 1)
       const fromStep = state.phase === 'collecting' ? state.step : null;
+      let nextData = state.data;
+
+      // Ao voltar de um erro para corrigir um passo, limpa a credencial do passo alvo
+      // para permitir colar uma nova chave imediatamente sem re-submeter a antiga.
+      if (state.phase === 'error') {
+        if (action.step === 2) nextData = { ...state.data, vercelToken: '' };
+        else if (action.step === 3) nextData = { ...state.data, supabasePat: '' };
+        else if (action.step === 4) nextData = { ...state.data, qstashToken: '' };
+        else if (action.step === 5) nextData = { ...state.data, redisRestToken: '' };
+      }
 
       return {
         phase: 'collecting',
         step: action.step,
-        data: state.data,
+        data: nextData,
         direction: calculateDirection(fromStep, action.step),
       };
     }
