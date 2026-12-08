@@ -6,6 +6,11 @@ O formato é baseado em **[Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ## [Unreleased]
 
+### Banco — 2026-12-08: índice único em inbox_messages.whatsapp_message_id (T3 coexistência)
+- **O que muda:** migração `20261208000000_coexistence_unique_wamid.sql` cria índice único parcial em `inbox_messages(whatsapp_message_id)`.
+- **Por quê:** o histórico importado e os ecos do app não podem entrar em dobro (RN-04, RN-13).
+- **Deploy pendente:** SQL manual no Supabase smartzap-v7 (David): rodar a consulta de duplicatas do topo do arquivo (deve voltar 0) e depois a migração. Rollback no mesmo arquivo. O deploy da Vercel não aplica migração em banco existente; o instalador só roda `supabase/migrations/` em instalação nova (sem a tabela `settings`).
+
 ### Added
 
 #### WhatsApp Flows (MiniApps Dinâmicos)
