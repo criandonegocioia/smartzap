@@ -10,6 +10,8 @@ import { registerSystemTools } from './tools/system'
 import { registerSettingsTools } from './tools/settings'
 import { registerAgentsTools } from './tools/agents'
 import { registerFlowsTools } from './tools/flows'
+import { registerWhatsAppMetaTools } from './tools/whatsapp-meta'
+import { registerWhatsAppMetaWriteTools } from './tools/whatsapp-meta-write'
 
 export function registerAllTools(server: McpServer) {
   // Leitura
@@ -19,6 +21,7 @@ export function registerAllTools(server: McpServer) {
   registerInboxTools(server)
   registerMessagesTools(server)
   registerSystemTools(server)
+  registerWhatsAppMetaTools(server)
 
   // Escrita / Admin
   registerContactsWriteTools(server)
@@ -26,4 +29,5 @@ export function registerAllTools(server: McpServer) {
   registerSettingsTools(server)
   registerAgentsTools(server)
   registerFlowsTools(server)
+  registerWhatsAppMetaWriteTools(server)
 }

@@ -223,6 +223,10 @@ Node types: `start`, `message`, `template`, `menu`, `input`, `condition`, `delay
 - **Pair limit**: 1 msg/6 sec to same user (error 131056)
 - **Retry**: Exponential backoff per Meta recommendation
 
+### MCP Server (/api/mcp)
+
+O servidor MCP nativo (`app/api/[transport]/route.ts`, registrado em `lib/mcp/index.ts`) expõe tools `sz.whatsapp.*` diretamente sobre a Graph API da Meta seguindo o padrão de isolamento de credenciais (leitura com `SMARTZAP_API_KEY`, onboarding/cutover admin com `SMARTZAP_ADMIN_KEY`), sem delegar OAuth de WABA a agentes em runtime. Consulte [docs/mcp-whatsapp-business-tools.md](docs/mcp-whatsapp-business-tools.md) para o catálogo de tools e configuração de clientes.
+
 ## Database Schema (Key Tables)
 
 - `settings` - Config (credentials, tokens), Redis-cached
