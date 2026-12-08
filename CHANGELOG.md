@@ -10,6 +10,10 @@ O formato é baseado em **[Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 - **O que muda:** nova rota `POST /api/whatsapp/coexistence/onboard`: troca o código do Embedded Signup pelo token no servidor, assina o app no WABA, grava as credenciais em `settings` (cache Redis `settings:<chave>` invalidado pelo `settingsDb.set`) sem chamar `/register`, e pede uma vez a sincronização de contatos e histórico (`smb_app_data`), só dentro de 24 h.
 - **Por quê:** a Meta só permite coexistência (app Business + Cloud API) pelo Embedded Signup (RN-02, RN-03).
 - **Deploy pendente:** nenhum SQL. Depende de `metaAppId`/`metaAppSecret` em `settings` e do app Meta ser Tech Provider (P-1) para o teste real.
+### Documentação — 2026-12-08: spec da coexistência WhatsApp (app Business + Cloud API)
+- **O que muda:** nova pasta `specs/coexistencia-whatsapp/` com spec, regras (RN-01..RN-13, CA-01..CA-19), plano, backlog (8 tasks) e painel. `specs/` deixa de ser ignorada no `.gitignore`.
+- **Por quê:** o +55 85 99450-0880 da Criando Negocio com IA vai funcionar ao mesmo tempo no app WhatsApp Business e no SmartZap (épico SDD, G1 e G2 aprovados em 2026-12-08).
+- **Deploy pendente:** nenhum. Só documentação; nenhum código, SQL ou configuração muda neste PR.
 
 ### Added
 
