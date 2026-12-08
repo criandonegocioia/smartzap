@@ -66,7 +66,7 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 4,
-              "status": "Pronto p/ iniciar",
+              "status": "Em andamento",
               "meta": "POST /api/whatsapp/coexistence/onboard troca o código pelo token, assina o app no WABA, grava phoneNumberId, businessAccountId, accessToken e coexistenceOnboardedAt via settingsDb.set, nunca chama /register, e chama smb_app_data (contatos e histórico) gravando os dois request_id.",
               "verificacao": "npx vitest run lib/whatsapp/coexistence/onboard.test.ts && npx tsc --noEmit",
               "teto_tentativas": 5,
@@ -91,7 +91,8 @@
                   "titulo": "Teste com fetch mockado: nenhuma chamada a /register (CA-02)",
                   "feito": false
                 }
-              ]
+              ],
+              "inicio": "2026-12-08"
             },
             {
               "id": "T5",
@@ -151,7 +152,7 @@
               "prioridade": "P0",
               "sprint": null,
               "estimativa_h": 3,
-              "status": "Pronto p/ iniciar",
+              "status": "Em andamento",
               "meta": "verifyMetaWebhookSignature usa metaAppSecret do banco com META_APP_SECRET de reserva e recusa sem segredo (salvo WEBHOOK_SIGNATURE_MODE=open, para rollback); o laço de changes despacha history, smb_message_echoes, smb_app_state_sync e account_update para handlers próprios, sem mudar messages e statuses.",
               "verificacao": "npx vitest run lib/webhook-signature.test.ts lib/whatsapp/coexistence/router.test.ts && npx tsc --noEmit",
               "teto_tentativas": 5,
@@ -172,7 +173,8 @@
                   "titulo": "Testes CA-15, CA-16, CA-17",
                   "feito": false
                 }
-              ]
+              ],
+              "inicio": "2026-12-08"
             }
           ]
         }
@@ -200,20 +202,23 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 1,
-              "status": "Pronto p/ iniciar",
+              "status": "Em revisão (PR)",
               "meta": "Migração nova cria índice único parcial em inbox_messages(whatsapp_message_id) where not null, com a consulta de duplicatas documentada no topo do arquivo.",
               "verificacao": "ls supabase/migrations/ | grep -q coexistence_unique_wamid && grep -q 'CREATE UNIQUE INDEX' supabase/migrations/*coexistence_unique_wamid.sql",
               "teto_tentativas": 3,
               "subtasks": [
                 {
                   "titulo": "Arquivo de migração com CREATE UNIQUE INDEX IF NOT EXISTS",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Consulta de duplicatas e rollback no comentário",
-                  "feito": false
+                  "feito": true
                 }
-              ]
+              ],
+              "pr": "smartzap#3",
+              "tentativas": 1,
+              "inicio": "2026-12-08"
             },
             {
               "id": "T6",
@@ -279,24 +284,27 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 1,
-              "status": "Pronto p/ iniciar",
+              "status": "Em revisão (PR)",
               "meta": "switchToHumanMode com 0 (ou sem argumento) grava human_mode_expires_at = null e a conversa não volta sozinha para o bot; com N minutos grava agora + N.",
               "verificacao": "npx vitest run lib/inbox/inbox-db.human-mode.test.ts && npx tsc --noEmit",
               "teto_tentativas": 3,
               "subtasks": [
                 {
                   "titulo": "Ajustar inbox-db.ts:861",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Conferir quem lê human_mode_expires_at (null = sem prazo)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Teste com 0 e com 30 minutos",
-                  "feito": false
+                  "feito": true
                 }
-              ]
+              ],
+              "pr": "smartzap#2",
+              "tentativas": 1,
+              "inicio": "2026-12-08"
             },
             {
               "id": "T7",
