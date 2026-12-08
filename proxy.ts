@@ -17,7 +17,7 @@ export const config = {
 }
 
 // Routes that don't require user authentication
-const PUBLIC_PAGES = ['/login', '/install', '/debug-auth', '/f', '/atendimento', '/docs']
+const PUBLIC_PAGES = ['/login', '/install', '/debug-auth', '/f', '/atendimento', '/docs', '/privacidade', '/termos']
 // Rotas que NÃO precisam de autenticação
 // CUIDADO: adicionar rotas aqui expõe elas publicamente!
 const PUBLIC_API_ROUTES = [
@@ -100,8 +100,10 @@ export async function proxy(request: NextRequest) {
     }
 
     // If not configured and not already on install, redirect immediately
+    // (mantém páginas legais públicas acessíveis mesmo antes do setup para validação da Meta)
+    const isLegalPage = pathname === '/privacidade' || pathname === '/termos'
     if (!hasMasterPassword) {
-        if (!pathname.startsWith('/install') && !pathname.startsWith('/api')) {
+        if (!isLegalPage && !pathname.startsWith('/install') && !pathname.startsWith('/api')) {
             const installUrl = new URL('/install', request.url)
             return NextResponse.redirect(installUrl)
         }
