@@ -66,33 +66,35 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 4,
-              "status": "Em andamento",
+              "status": "Em revisão (PR)",
               "meta": "POST /api/whatsapp/coexistence/onboard troca o código pelo token, assina o app no WABA, grava phoneNumberId, businessAccountId, accessToken e coexistenceOnboardedAt via settingsDb.set, nunca chama /register, e chama smb_app_data (contatos e histórico) gravando os dois request_id.",
               "verificacao": "npx vitest run lib/whatsapp/coexistence/onboard.test.ts && npx tsc --noEmit",
               "teto_tentativas": 5,
               "subtasks": [
                 {
                   "titulo": "Rota POST com verifyApiKey/sessão e validação Zod do código",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Troca code→token (Graph oauth/access_token) e subscribed_apps",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Gravar settings pelo settingsDb.set (invalida settings:<chave> no Redis)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "smb_app_data: sync de contatos e histórico, uma vez, só dentro de 24 h (RN-03)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Teste com fetch mockado: nenhuma chamada a /register (CA-02)",
-                  "feito": false
+                  "feito": true
                 }
               ],
-              "inicio": "2026-12-08"
+              "inicio": "2026-12-08",
+              "pr": "smartzap#5",
+              "tentativas": 1
             },
             {
               "id": "T5",
@@ -103,7 +105,7 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 4,
-              "status": "Backlog",
+              "status": "Em andamento",
               "meta": "Configurações > WhatsApp mostra o botão \"Conectar com o app WhatsApp Business\" (FB.login com featureType whatsapp_business_app_onboarding) e os 7 estados do protótipo, sem mudar o formulário manual de token.",
               "verificacao": "npx vitest run components/features/settings/CoexistenceSection.test.tsx && npx tsc --noEmit",
               "teto_tentativas": 5,
@@ -124,7 +126,8 @@
                   "titulo": "Print da tela (evidencia.sh pagina) conferido",
                   "feito": false
                 }
-              ]
+              ],
+              "inicio": "2026-12-08"
             }
           ]
         }
