@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useId, useState } from 'react'
+import React, { useEffect, useId, useState } from 'react'
 import { Check, Clock, Loader2, Pencil, RefreshCw, Save, Smartphone } from 'lucide-react'
 import { SectionHeader } from '@/components/ui/section-header'
 import { Button } from '@/components/ui/button'
@@ -11,6 +11,7 @@ import {
   EMBEDDED_SIGNUP_CONFIG_ID_PATTERN,
   type CoexistenceState,
 } from '@/lib/whatsapp/coexistence/status'
+import { COEXISTENCE_SECTION_ID } from '@/components/features/onboarding/onboardingVisibility'
 
 /** Estados da tela: os do servidor mais "conectando" (janela da Meta aberta). */
 export type CoexistenceViewState = CoexistenceState | 'connecting'
@@ -193,6 +194,14 @@ export function CoexistenceSection({
   onCancel,
   onSync,
 }: CoexistenceSectionProps) {
+  // Vindo do assistente inicial (/settings#coexistencia): a seção monta depois do
+  // carregamento das configurações, então o hash sozinho não rola até ela.
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    if (window.location.hash !== `#${COEXISTENCE_SECTION_ID}`) return
+    document.getElementById(COEXISTENCE_SECTION_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [])
+
   const connectDisabled = Boolean(isLoading || configMissing || appIdMissing)
   const deadline = formatDateTime(windowExpiresAt)
   const onboardedLabel = formatDateTime(onboardedAt)
@@ -416,7 +425,12 @@ export function CoexistenceSection({
     ) : null
 
   return (
-    <section className="glass-panel rounded-2xl p-8" data-testid="coexistence-section" data-state={state}>
+    <section
+      id={COEXISTENCE_SECTION_ID}
+      className="glass-panel rounded-2xl p-8 scroll-mt-6"
+      data-testid="coexistence-section"
+      data-state={state}
+    >
       <SectionHeader
         title="Conectar com o app WhatsApp Business"
         description="Use o mesmo número no app WhatsApp Business e no SmartZap ao mesmo tempo. O número continua funcionando no celular."

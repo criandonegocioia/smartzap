@@ -6,6 +6,11 @@ O formato é baseado em **[Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ## [Unreleased]
 
+### Fixed — 2026-12-09: assistente inicial bloqueava a coexistência
+- **O que muda:** o primeiro passo do assistente do WhatsApp ganha a opção "Já uso o app WhatsApp Business no celular", que leva a Configurações (`/settings#coexistencia`, seção "Conectar com o app WhatsApp Business", agora com `id="coexistencia"` e rolagem até ela). O modal do assistente não aparece mais em `/settings` (regra em `shouldShowWhatsAppOnboarding`, `components/features/onboarding/onboardingVisibility.ts`); nas outras páginas continua aparecendo até o onboarding ser concluído. Escolher a coexistência não marca o onboarding como completo. O modal de tutorial (menu de ajuda) não muda.
+- **Por quê:** o modal cobria todas as páginas, não tinha como fechar e só oferecia "Configurar do zero", que exige Phone Number ID, WABA ID e token. Quem usa a coexistência só tem esses dados depois do Embedded Signup, que fica em Configurações; o admin ficava preso no modal.
+- **Deploy pendente:** nenhum.
+
 ### Added — 2026-12-09: ID do Embedded Signup pela tela (T9 coexistência)
 - **O que muda:** em Configurações > WhatsApp, a seção "Conectar com o app WhatsApp Business" ganha o campo "ID da configuração do Embedded Signup" com botão Salvar (e o texto de onde achar o ID no painel da Meta). Com o ID gravado, a tela mostra o valor e a ação "Alterar". Nova rota `POST /api/whatsapp/coexistence/config` (Zod: só dígitos, de 5 a 30; grava `metaEmbeddedSignupConfigId` com `settingsDb.set`, que invalida o cache Redis `settings:metaEmbeddedSignupConfigId`) e `DELETE` na mesma rota para limpar. Depois de salvar, o status é recarregado e o botão Conectar habilita.
 - **Por quê:** a chave só era lida; gravar exigia SQL manual no Supabase (passo 7 da implantação).
