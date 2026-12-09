@@ -236,33 +236,35 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 4,
-              "status": "Em andamento",
+              "status": "Em revisão (PR)",
               "meta": "O handler history enfileira lotes no QStash; cada lote grava as mensagens com payload.source = 'history', ignora grupos e duplicatas, nunca chama a IA; o erro 2593109 grava coexistenceHistoryStatus = 'declined' em settings.",
               "verificacao": "npx vitest run lib/whatsapp/coexistence/history.test.ts && npx tsc --noEmit",
               "teto_tentativas": 5,
               "subtasks": [
                 {
                   "titulo": "Rota de lote chamada pelo QStash (assinatura do QStash conferida)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Mapear tipos fora do CHECK (sticker, reaction, location) para text + tipo original no payload",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Dedupe pelo índice único (on conflict do nothing)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Erro 2593109 → status declined (CA-08)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Testes CA-06, CA-07, CA-08",
-                  "feito": false
+                  "feito": true
                 }
               ],
-              "inicio": "2026-12-09"
+              "inicio": "2026-12-09",
+              "pr": "smartzap#9",
+              "tentativas": 1
             }
           ]
         }
@@ -323,29 +325,31 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 3,
-              "status": "Em andamento",
+              "status": "Em revisão (PR)",
               "meta": "smb_message_echoes grava saída com payload.source = 'business_app' (sem duplicar id já gravado) e chama switchToHumanMode(0); smb_app_state_sync add faz upsert do contato e remove só põe a tag \"removido no app\"; o inbox mostra a etiqueta \"Enviada pelo app\".",
               "verificacao": "npx vitest run lib/whatsapp/coexistence/echoes.test.ts lib/whatsapp/coexistence/contacts-sync.test.ts && npx tsc --noEmit",
               "teto_tentativas": 5,
               "subtasks": [
                 {
                   "titulo": "Handler de eco + dedupe (CA-09, CA-19)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Modo humano sem prazo no eco (CA-10)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Handler de contatos add/remove (CA-12, CA-13)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Etiqueta \"Enviada pelo app\" no balão do inbox + print",
                   "feito": false
                 }
               ],
-              "inicio": "2026-12-09"
+              "inicio": "2026-12-09",
+              "pr": "smartzap#8",
+              "tentativas": 1
             }
           ]
         }
