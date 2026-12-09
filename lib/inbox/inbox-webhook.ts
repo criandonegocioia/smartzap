@@ -17,6 +17,7 @@ import { cancelDebounce } from '@/lib/ai/agents/chat-agent'
 import { sendWhatsAppMessage } from '@/lib/whatsapp-send'
 import { Client } from '@upstash/qstash'
 import { redis } from '@/lib/redis'
+import { isCoexistenceDisconnected } from '@/lib/whatsapp/coexistence/connection-status'
 import type {
   InboxConversation,
   InboxMessage,
@@ -286,6 +287,12 @@ async function triggerAIProcessing(
   const now = Date.now()
 
   console.log(`🔥 [TRIGGER] Starting AI processing for ${conversationId}, messageId=${messageId}`)
+
+  // Coexistência desconectada (PARTNER_REMOVED, CA-14): a IA não responde até reconectar.
+  if (await isCoexistenceDisconnected()) {
+    console.log('[Inbox] Número desconectado pelo app WhatsApp Business, IA não vai responder')
+    return false
+  }
 
   const qstash = getQStashClient()
 

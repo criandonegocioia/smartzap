@@ -28,6 +28,11 @@ import {
 } from './inbox-db'
 import { sendWhatsAppMessage } from '@/lib/whatsapp-send'
 import { getWhatsAppCredentials } from '@/lib/whatsapp-credentials'
+import { getSupabaseAdmin } from '@/lib/supabase'
+import {
+  CustomerServiceWindowClosedError,
+  getCustomerServiceWindow,
+} from './customer-service-window'
 import type {
   InboxConversation,
   InboxMessage,
@@ -124,6 +129,18 @@ export async function sendMessage(
     throw new Error('Conversation not found')
   }
 
+  // Janela de 24 h (CA-11): texto livre só até 24 h após a última mensagem do cliente.
+  // Templates não são afetados. Fora da janela, nada é enviado nem gravado.
+  const isTemplateSend = messageType === 'template' && Boolean(templateName)
+  if (!isTemplateSend) {
+    const db = getSupabaseAdmin()
+    if (!db) throw new Error('Supabase admin client not configured')
+    const serviceWindow = await getCustomerServiceWindow(db, conversationId)
+    if (!serviceWindow.isOpen) {
+      throw new CustomerServiceWindowClosedError()
+    }
+  }
+
   // Get WhatsApp credentials
   const credentials = await getWhatsAppCredentials()
   if (!credentials) {
@@ -134,7 +151,7 @@ export async function sendMessage(
   let whatsappResult: { messageId?: string; error?: string }
 
   try {
-    if (messageType === 'template' && templateName) {
+    if (isTemplateSend && templateName) {
       // Send template message
       whatsappResult = await sendWhatsAppMessage({
         to: conversation.phone,

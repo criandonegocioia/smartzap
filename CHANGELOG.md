@@ -6,6 +6,11 @@ O formato é baseado em **[Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ## [Unreleased]
 
+### Added — 2026-12-09: desconexão, janela de 24 h e teto de 20 mps (T8 coexistência)
+- **O que muda:** `account_update` com `PARTNER_REMOVED` marca o número como desconectado, cria alerta e faz campanhas e IA pararem; o inbox bloqueia texto livre fora da janela de 24 h da última mensagem do cliente ("Fora da janela de 24h, use template"); campanhas em número com coexistência ativa sobem no máximo 20 mensagens por segundo.
+- **Por quê:** RN-08, RN-10 e RN-12 da coexistência.
+- **Deploy pendente:** depende do PR #4 (roteador); sem SQL.
+
 ### Segurança — 2026-12-08: webhook fail-closed e roteador por campo (T2 coexistência)
 - **O que muda:** o webhook usa o `metaAppSecret` do banco (env `META_APP_SECRET` de reserva) e recusa POST sem assinatura válida; sem segredo, recusa e registra "webhook sem segredo configurado". `WEBHOOK_SIGNATURE_MODE=open` reabre temporariamente (rollback). Eventos `history`, `smb_message_echoes`, `smb_app_state_sync` e `account_update` passam por um roteador próprio.
 - **Por quê:** antes, sem o env, qualquer POST era aceito (RN-11). O roteador prepara a coexistência.

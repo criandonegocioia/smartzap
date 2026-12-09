@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { listMessages, sendMessage } from '@/lib/inbox/inbox-service'
+import { CustomerServiceWindowClosedError } from '@/lib/inbox/customer-service-window'
 
 // Regex para ISO 8601 datetime com precisão variável (Supabase pode retornar 1-6 dígitos)
 const ISO_DATETIME_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/
@@ -97,6 +98,12 @@ export async function POST(
 
     return NextResponse.json(message, { status: 201 })
   } catch (error) {
+    if (error instanceof CustomerServiceWindowClosedError) {
+      return NextResponse.json(
+        { error: error.message, code: error.code },
+        { status: 409 }
+      )
+    }
     console.error('[POST /api/inbox/conversations/[id]/messages]', error)
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Internal server error' },

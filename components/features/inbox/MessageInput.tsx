@@ -12,7 +12,7 @@
  */
 
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react'
-import { Send, Loader2, Sparkles } from 'lucide-react'
+import { Send, Loader2, Sparkles, Clock } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -36,6 +36,8 @@ export interface MessageInputProps {
   conversationId?: string | null
   /** Whether to show AI suggest button */
   showAISuggest?: boolean
+  /** Motivo que bloqueia texto livre (ex.: fora da janela de 24h). Quando presente, desabilita o envio. */
+  blockedReason?: string | null
 }
 
 export function MessageInput({
@@ -48,7 +50,9 @@ export function MessageInput({
   onRefreshQuickReplies,
   conversationId,
   showAISuggest = false,
+  blockedReason = null,
 }: MessageInputProps) {
+  const isBlocked = Boolean(blockedReason)
   const [value, setValue] = useState('')
   const [isLoadingSuggestion, setIsLoadingSuggestion] = useState(false)
   const [suggestionNotes, setSuggestionNotes] = useState<string | null>(null)
@@ -108,7 +112,7 @@ export function MessageInput({
   // Handle send
   const handleSend = useCallback(() => {
     const trimmed = value.trim()
-    if (!trimmed || isSending || disabled) return
+    if (!trimmed || isSending || disabled || isBlocked) return
 
     onSend(trimmed)
     setValue('')
@@ -118,7 +122,7 @@ export function MessageInput({
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto'
     }
-  }, [value, isSending, disabled, onSend])
+  }, [value, isSending, disabled, isBlocked, onSend])
 
   // Insert quick reply content (from popover)
   const handleQuickReplySelect = useCallback((content: string) => {
@@ -230,7 +234,7 @@ export function MessageInput({
     }
   }, [value, suggestionNotes])
 
-  const canSend = value.trim().length > 0 && !isSending && !disabled
+  const canSend = value.trim().length > 0 && !isSending && !disabled && !isBlocked
   const canSuggest = showAISuggest && conversationId && !isLoadingSuggestion && !disabled
 
   return (
@@ -239,6 +243,16 @@ export function MessageInput({
       isFocused ? 'border-[var(--ds-border-strong)]' : 'border-[var(--ds-border-subtle)]',
       'bg-[var(--ds-bg-elevated)]'
     )}>
+      {/* Texto livre bloqueado (ex.: fora da janela de 24h) */}
+      {blockedReason && !disabled && (
+        <div className="px-3 py-2 bg-amber-500/10 border-b border-[var(--ds-border-subtle)]">
+          <div className="flex items-start gap-2">
+            <Clock className="h-3 w-3 text-amber-400 mt-0.5 shrink-0" />
+            <p className="text-[11px] text-amber-400 leading-relaxed">{blockedReason}</p>
+          </div>
+        </div>
+      )}
+
       {/* AI Suggestion notes - subtle inline banner */}
       {suggestionNotes && (
         <div className="px-3 py-2 bg-[var(--ds-bg-surface)]/50 border-b border-[var(--ds-border-subtle)]">
@@ -346,7 +360,7 @@ export function MessageInput({
             onFocus={() => setIsFocused(true)}
             onBlur={() => setIsFocused(false)}
             placeholder={placeholder}
-            disabled={disabled || isSending || isLoadingSuggestion}
+            disabled={disabled || isBlocked || isSending || isLoadingSuggestion}
             rows={1}
             className={cn(
               'min-h-[36px] max-h-[100px] resize-none py-2 px-3',
@@ -354,7 +368,7 @@ export function MessageInput({
               'text-sm text-[var(--ds-text-primary)] placeholder:text-[var(--ds-text-muted)]',
               'focus:border-[var(--ds-border-strong)] focus:ring-0 focus:bg-[var(--ds-bg-surface)]',
               'transition-all duration-100',
-              disabled && 'opacity-40 cursor-not-allowed'
+              (disabled || isBlocked) && 'opacity-40 cursor-not-allowed'
             )}
           />
         </div>
@@ -381,7 +395,7 @@ export function MessageInput({
             </button>
           </TooltipTrigger>
           <TooltipContent side="top" className="text-xs">
-            {canSend ? 'Enviar · ⌘↵' : 'Digite uma mensagem'}
+            {canSend ? 'Enviar · ⌘↵' : blockedReason || 'Digite uma mensagem'}
           </TooltipContent>
         </Tooltip>
       </div>
