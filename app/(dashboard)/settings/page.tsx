@@ -6,11 +6,13 @@ import { SettingsView } from '@/components/features/settings/SettingsView'
 import { SetupWizardView } from '@/components/features/settings/SetupWizardView'
 import { UsagePanel } from '@/components/UsagePanel'
 import { useUsage } from '@/hooks/useUsage'
+import { useCoexistence } from '@/hooks/useCoexistence'
 import { Page, PageDescription, PageHeader, PageTitle } from '@/components/ui/page'
 
 export default function SettingsPage() {
   const controller = useSettingsController()
   const { usage, isLoading: usageLoading, refetch: refetchUsage } = useUsage()
+  const coexistence = useCoexistence()
   const [skipWizard, setSkipWizard] = useState(false)
 
   // Show Setup Wizard if minimum infrastructure is not ready (QStash)
@@ -84,6 +86,8 @@ export default function SettingsPage() {
             metaApp={controller.metaApp}
             metaAppLoading={controller.metaAppLoading}
             refreshMetaApp={controller.refreshMetaApp}
+            // Coexistência (app WhatsApp Business)
+            coexistence={coexistence.sectionProps}
             // Test Contact - Supabase
             testContact={controller.testContact}
             saveTestContact={controller.saveTestContact}
