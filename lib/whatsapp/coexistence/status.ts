@@ -23,6 +23,12 @@ export const META_EMBEDDED_SIGNUP_CONFIG_KEY = 'metaEmbeddedSignupConfigId'
 /** Formato aceito do ID da configuração do Embedded Signup: só dígitos, de 5 a 30. */
 export const EMBEDDED_SIGNUP_CONFIG_ID_PATTERN = /^\d{5,30}$/
 
+/** Formato aceito do App ID da Meta (`metaAppId`): só dígitos, de 5 a 30. */
+export const META_APP_ID_PATTERN = /^\d{5,30}$/
+
+/** Formato aceito da Chave Secreta do app da Meta (`metaAppSecret`): 16 a 64 caracteres hexadecimais. */
+export const META_APP_SECRET_PATTERN = /^[0-9a-fA-F]{16,64}$/
+
 /** Estados vindos do servidor. O estado "conectando" é só do cliente (janela da Meta aberta). */
 export type CoexistenceState =
   | 'not_connected'

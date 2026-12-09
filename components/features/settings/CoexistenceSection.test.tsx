@@ -108,7 +108,10 @@ describe('CoexistenceSection', () => {
       renderSection({ configMissing: true, configId: null, onSaveConfig: vi.fn() })
       expect(screen.getByLabelText(fieldLabel)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /Salvar/ })).toBeInTheDocument()
-      expect(screen.getByText(/WhatsApp > Embedded Signup > Configurações/)).toBeInTheDocument()
+      expect(
+        screen.getByText(/Login do Facebook para Empresas > Configurações .*Cadastro incorporado do WhatsApp/)
+      ).toBeInTheDocument()
+      expect(screen.queryByText(/WhatsApp > Embedded Signup/)).toBeNull()
       expect(screen.getByRole('button', { name: /Conectar com o app WhatsApp Business/ })).toBeDisabled()
     })
 
@@ -142,6 +145,87 @@ describe('CoexistenceSection', () => {
     it('sem onSaveConfig o campo não aparece', () => {
       renderSection({ configMissing: true })
       expect(screen.queryByLabelText(fieldLabel)).toBeNull()
+    })
+  })
+
+  describe('App ID e App Secret da Meta na seção', () => {
+    const appIdLabel = 'ID do Aplicativo (Meta App ID)'
+    const secretLabel = 'Chave Secreta do Aplicativo (App Secret)'
+    const validSecret = '0123456789abcdef0123456789ABCDEF'
+
+    it('sem App ID: mostra os campos, o secret como senha com olho e a dica nesta seção', () => {
+      renderSection({ appIdMissing: true, metaAppId: null, onSaveMetaApp: vi.fn() })
+      expect(screen.getByLabelText(appIdLabel)).toBeInTheDocument()
+      const secret = screen.getByLabelText(secretLabel)
+      expect(secret).toHaveAttribute('type', 'password')
+      fireEvent.click(screen.getByRole('button', { name: 'Mostrar chave secreta' }))
+      expect(secret).toHaveAttribute('type', 'text')
+      fireEvent.click(screen.getByRole('button', { name: 'Ocultar chave secreta' }))
+      expect(secret).toHaveAttribute('type', 'password')
+      expect(screen.getByRole('button', { name: /Salvar/ })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Conectar com o app WhatsApp Business/ })).toBeDisabled()
+      expect(screen.getByText(/nesta seção e clique em Salvar/)).toBeInTheDocument()
+      expect(screen.queryByText(/formulário de credenciais abaixo/)).toBeNull()
+    })
+
+    it('Salvar chama onSaveMetaApp com App ID e secret sem espaços', async () => {
+      const onSaveMetaApp = vi.fn().mockResolvedValue(undefined)
+      renderSection({ appIdMissing: true, metaAppId: null, onSaveMetaApp })
+      fireEvent.change(screen.getByLabelText(appIdLabel), { target: { value: ' 1627226575279532 ' } })
+      fireEvent.change(screen.getByLabelText(secretLabel), { target: { value: ` ${validSecret} ` } })
+      fireEvent.click(screen.getByRole('button', { name: /Salvar/ }))
+      await waitFor(() =>
+        expect(onSaveMetaApp).toHaveBeenCalledWith({ appId: '1627226575279532', appSecret: validSecret })
+      )
+    })
+
+    it('App ID inválido: não salva e mostra o erro', () => {
+      const onSaveMetaApp = vi.fn()
+      renderSection({ appIdMissing: true, metaAppId: null, onSaveMetaApp })
+      fireEvent.change(screen.getByLabelText(appIdLabel), { target: { value: '12ab' } })
+      fireEvent.change(screen.getByLabelText(secretLabel), { target: { value: validSecret } })
+      fireEvent.click(screen.getByRole('button', { name: /Salvar/ }))
+      expect(onSaveMetaApp).not.toHaveBeenCalled()
+      expect(screen.getByText('App ID: use só números, de 5 a 30 dígitos.')).toBeInTheDocument()
+    })
+
+    it('secret ausente ou fora do formato: não salva', () => {
+      const onSaveMetaApp = vi.fn()
+      renderSection({ appIdMissing: true, metaAppId: null, onSaveMetaApp })
+      fireEvent.change(screen.getByLabelText(appIdLabel), { target: { value: '1627226575279532' } })
+      fireEvent.click(screen.getByRole('button', { name: /Salvar/ }))
+      expect(screen.getByText('Informe a Chave Secreta do Aplicativo (App Secret).')).toBeInTheDocument()
+      fireEvent.change(screen.getByLabelText(secretLabel), { target: { value: 'nao-e-hex-nao-e-hex' } })
+      fireEvent.click(screen.getByRole('button', { name: /Salvar/ }))
+      expect(screen.getByText(/Chave Secreta: use de 16 a 64 caracteres hexadecimais/)).toBeInTheDocument()
+      expect(onSaveMetaApp).not.toHaveBeenCalled()
+    })
+
+    it('com App ID: os campos somem, mostra "App ID: <id>" e "Alterar" abre o campo preenchido', () => {
+      const onSaveMetaApp = vi.fn()
+      renderSection({ appIdMissing: false, metaAppId: '1627226575279532', onSaveMetaApp })
+      expect(screen.getByText('App ID: 1627226575279532')).toBeInTheDocument()
+      expect(screen.queryByLabelText(appIdLabel)).toBeNull()
+      expect(screen.queryByLabelText(secretLabel)).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: /Alterar/ }))
+      expect(screen.getByLabelText(appIdLabel)).toHaveValue('1627226575279532')
+      expect(screen.getByLabelText(secretLabel)).toHaveValue('')
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+      expect(screen.queryByLabelText(appIdLabel)).toBeNull()
+    })
+
+    it('ao alterar, secret em branco mantém o atual', async () => {
+      const onSaveMetaApp = vi.fn().mockResolvedValue(undefined)
+      renderSection({ appIdMissing: false, metaAppId: '1627226575279532', onSaveMetaApp })
+      fireEvent.click(screen.getByRole('button', { name: /Alterar/ }))
+      fireEvent.change(screen.getByLabelText(appIdLabel), { target: { value: '99999999' } })
+      fireEvent.click(screen.getByRole('button', { name: /Salvar/ }))
+      await waitFor(() => expect(onSaveMetaApp).toHaveBeenCalledWith({ appId: '99999999', appSecret: '' }))
+    })
+
+    it('sem onSaveMetaApp os campos não aparecem', () => {
+      renderSection({ appIdMissing: true })
+      expect(screen.queryByLabelText(appIdLabel)).toBeNull()
     })
   })
 })

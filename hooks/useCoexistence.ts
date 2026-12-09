@@ -12,13 +12,17 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { coexistenceService } from '@/services/coexistenceService'
+import { settingsService } from '@/services/settingsService'
 import {
   launchCoexistenceSignup,
   loadFacebookSdk,
   parseEmbeddedSignupMessage,
   type EmbeddedSignupEvent,
 } from '@/lib/whatsapp/coexistence/embedded-signup'
-import type { CoexistenceSectionProps } from '@/components/features/settings/CoexistenceSection'
+import type {
+  CoexistenceSectionProps,
+  MetaAppFormValues,
+} from '@/components/features/settings/CoexistenceSection'
 
 export const COEXISTENCE_STATUS_KEY = ['coexistenceStatus'] as const
 
@@ -84,6 +88,28 @@ export function useCoexistence() {
       await saveConfigMutation.mutateAsync(value)
     },
     [saveConfigMutation]
+  )
+
+  const saveMetaAppMutation = useMutation({
+    // POST /api/settings/meta-app (o mesmo do formulário "Configuração da API"). O secret não é logado.
+    mutationFn: (data: MetaAppFormValues) => settingsService.saveMetaAppConfig(data),
+    onSuccess: () => {
+      // O status traz o appId: com ele, o botão "Conectar" habilita.
+      void queryClient.invalidateQueries({ queryKey: COEXISTENCE_STATUS_KEY })
+      void queryClient.invalidateQueries({ queryKey: ['allSettings'] })
+      void queryClient.invalidateQueries({ queryKey: ['metaAppConfig'] })
+      toast.success('App ID e Chave Secreta da Meta salvos.')
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : 'Falha ao salvar o App ID da Meta.')
+    },
+  })
+
+  const saveMetaApp = useCallback(
+    async (data: MetaAppFormValues) => {
+      await saveMetaAppMutation.mutateAsync(data)
+    },
+    [saveMetaAppMutation]
   )
 
   const removeListener = useCallback(() => {
@@ -166,6 +192,9 @@ export function useCoexistence() {
     isSavingConfig: saveConfigMutation.isPending,
     onSaveConfig: saveConfigId,
     appIdMissing: !appId,
+    metaAppId: appId,
+    isSavingMetaApp: saveMetaAppMutation.isPending,
+    onSaveMetaApp: saveMetaApp,
     canSync: Boolean(status?.canSync),
     isSyncing: syncMutation.isPending,
     onboardedAt: status?.onboardedAt ?? null,
