@@ -18,6 +18,15 @@ O formato é baseado em **[Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 - **O que muda:** nova rota `POST /api/whatsapp/coexistence/onboard`: troca o código do Embedded Signup pelo token no servidor, assina o app no WABA, grava as credenciais em `settings` (cache Redis `settings:<chave>` invalidado pelo `settingsDb.set`) sem chamar `/register`, e pede uma vez a sincronização de contatos e histórico (`smb_app_data`), só dentro de 24 h.
 - **Por quê:** a Meta só permite coexistência (app Business + Cloud API) pelo Embedded Signup (RN-02, RN-03).
 - **Deploy pendente:** nenhum SQL. Depende de `metaAppId`/`metaAppSecret` em `settings` e do app Meta ser Tech Provider (P-1) para o teste real.
+### Added — 2026-12-09: importação do histórico do app (T6 coexistência)
+- **O que muda:** o webhook `history` enfileira lotes no QStash (`/api/whatsapp/coexistence/history-batch`); cada lote grava as mensagens com `payload.source = 'history'`, data original, sem grupos, sem duplicar e sem acionar a IA. Recusa do dono (erro 2593109) grava `coexistenceHistoryStatus = 'declined'`; o último lote grava `completed`.
+- **Por quê:** o atendente vê 6 meses de conversa do app no inbox (RN-04, RN-05).
+- **Deploy pendente:** depende do índice único (PR #3, SQL manual) e do QStash configurado na Vercel; o PR #4 (T2) entra antes.
+
+### Segurança — 2026-12-08: webhook fail-closed e roteador por campo (T2 coexistência)
+- **O que muda:** o webhook usa o `metaAppSecret` do banco (env `META_APP_SECRET` de reserva) e recusa POST sem assinatura válida; sem segredo, recusa e registra "webhook sem segredo configurado". `WEBHOOK_SIGNATURE_MODE=open` reabre temporariamente (rollback). Eventos `history`, `smb_message_echoes`, `smb_app_state_sync` e `account_update` passam por um roteador próprio.
+- **Por quê:** antes, sem o env, qualquer POST era aceito (RN-11). O roteador prepara a coexistência.
+- **Deploy pendente:** conferir o `metaAppSecret` do banco com um POST assinado ANTES do deploy; se recusar eventos legítimos, `WEBHOOK_SIGNATURE_MODE=open` na Vercel.
 ### Documentação — 2026-12-08: spec da coexistência WhatsApp (app Business + Cloud API)
 - **O que muda:** nova pasta `specs/coexistencia-whatsapp/` com spec, regras (RN-01..RN-13, CA-01..CA-19), plano, backlog (8 tasks) e painel. `specs/` deixa de ser ignorada no `.gitignore`.
 - **Por quê:** o +55 85 99450-0880 da Criando Negocio com IA vai funcionar ao mesmo tempo no app WhatsApp Business e no SmartZap (épico SDD, G1 e G2 aprovados em 2026-12-08).

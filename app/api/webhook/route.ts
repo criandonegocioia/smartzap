@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createHmac, timingSafeEqual } from 'node:crypto'
 
 export const dynamic = 'force-dynamic' // Prevent caching of verification requests
 export const runtime = 'nodejs'
@@ -32,6 +31,8 @@ import { shouldProcessWhatsAppStatusEvent } from '@/lib/whatsapp-webhook-dedupe'
 import { getWhatsAppCredentials } from '@/lib/whatsapp-credentials'
 import { applyFlowMappingToContact } from '@/lib/flow-mapping'
 import { settingsDb } from '@/lib/supabase-db'
+import { verifyMetaWebhookRequest } from '@/lib/webhook-signature'
+import { routeCoexistenceChange } from '@/lib/whatsapp/coexistence/router'
 import { ensureWorkflowRecord, getCompanyId } from '@/lib/builder/workflow-db'
 import { Client as WorkflowClient } from '@upstash/workflow'
 import { getPendingConversation } from '@/lib/builder/workflow-conversations'
@@ -95,29 +96,6 @@ async function sendExternalWebhook(payload: Record<string, unknown>): Promise<vo
     console.warn('[Webhook] Falha ao enviar payload para webhook externo (best-effort):', e)
   } finally {
     clearTimeout(timeoutId)
-  }
-}
-
-function verifyMetaWebhookSignature(input: { request: NextRequest; rawBody: string }): boolean {
-  const appSecret = String(process.env.META_APP_SECRET || '').trim()
-  // Compatibility mode: if not configured, do not block (but once configured, enforce).
-  if (!appSecret) return true
-
-  const header =
-    input.request.headers.get('x-hub-signature-256') ||
-    input.request.headers.get('X-Hub-Signature-256') ||
-    ''
-
-  if (!header.startsWith('sha256=')) return false
-
-  const expected = `sha256=${createHmac('sha256', appSecret).update(input.rawBody, 'utf8').digest('hex')}`
-  try {
-    const a = Buffer.from(header)
-    const b = Buffer.from(expected)
-    if (a.length !== b.length) return false
-    return timingSafeEqual(a, b)
-  } catch {
-    return false
   }
 }
 
@@ -533,7 +511,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ status: 'ignored', error: 'Body inválido' }, { status: 400 })
   }
 
-  if (!verifyMetaWebhookSignature({ request, rawBody })) {
+  // Fail-closed (RN-11): metaAppSecret do banco > META_APP_SECRET do env; sem segredo, recusa.
+  const signature = await verifyMetaWebhookRequest({
+    rawBody,
+    signatureHeader: request.headers.get('x-hub-signature-256'),
+    getDbSecret: () => settingsDb.get('metaAppSecret'),
+  })
+  if (!signature.ok) {
     return NextResponse.json({ status: 'unauthorized' }, { status: 401 })
   }
 
@@ -588,6 +572,13 @@ export async function POST(request: NextRequest) {
       const changes = entry.changes || []
 
       for (const change of changes) {
+        // =========================================================
+        // Coexistência: history, smb_message_echoes, smb_app_state_sync e
+        // account_update têm handlers próprios (lib/whatsapp/coexistence).
+        // messages/statuses/templates seguem o fluxo abaixo, sem mudança.
+        // =========================================================
+        if (await routeCoexistenceChange(change)) continue
+
         // =========================================================
         // Template Status Updates (Meta)
         // =========================================================
