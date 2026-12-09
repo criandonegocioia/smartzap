@@ -1,0 +1,48 @@
+-- =============================================================================
+-- Migration: índice único em inbox_messages.whatsapp_message_id (T3 coexistência)
+-- =============================================================================
+--
+-- Objetivo
+--   Dedupe do histórico importado e dos ecos da coexistência (RN-04, RN-13):
+--   a mesma mensagem da Meta (wamid) não pode entrar duas vezes no inbox,
+--   venha ela do webhook de entrada, do eco do app WhatsApp Business, da
+--   importação de histórico ou da sincronização de template de campanha.
+--   O índice é parcial: linhas sem wamid (notas internas, handoff) continuam
+--   livres.
+--
+-- PRÉ-CHECAGEM (rodar ANTES de aplicar; deve voltar 0 linhas):
+--
+--   select whatsapp_message_id, count(*)
+--     from public.inbox_messages
+--    where whatsapp_message_id is not null
+--    group by 1
+--   having count(*) > 1;
+--
+--   Se voltar alguma linha, o CREATE UNIQUE INDEX abaixo falha. Resolva as
+--   duplicatas antes (manter a linha mais antiga de cada wamid) e rode de novo.
+--
+-- Efeito no código atual
+--   Inserts que hoje gravariam um wamid repetido (retentativa da Meta no
+--   webhook de entrada, corrida no sync de template de campanha) passam a
+--   falhar com unique_violation. Os dois caminhos já tratam o erro como
+--   best-effort (catch + log), então a duplicata deixa de entrar sem derrubar
+--   o webhook.
+--
+-- Lock
+--   CREATE UNIQUE INDEX sem CONCURRENTLY bloqueia escritas em inbox_messages
+--   durante a construção (tabela pequena: segundos). CONCURRENTLY não roda
+--   dentro de transação, e o instalador executa o arquivo numa transação só.
+--
+-- O índice antigo idx_inbox_messages_whatsapp_msg_id (não único, mesmo
+-- predicado) é mantido; fica redundante e pode ser removido numa migração
+-- futura depois que este estiver validado em produção.
+--
+-- ROLLBACK:
+--
+--   drop index if exists public.uq_inbox_messages_whatsapp_msg_id;
+--
+-- =============================================================================
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_inbox_messages_whatsapp_msg_id
+  ON public.inbox_messages USING btree (whatsapp_message_id)
+  WHERE (whatsapp_message_id IS NOT NULL);
