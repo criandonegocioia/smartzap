@@ -1,6 +1,6 @@
 {
   "versao": 1,
-  "atualizado_em": "2026-12-08",
+  "atualizado_em": "2026-12-09",
   "epico": {
     "id": "E1",
     "titulo": "Coexistência WhatsApp: app Business + Cloud API no SmartZap",
@@ -105,29 +105,31 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 4,
-              "status": "Em andamento",
+              "status": "Em revisão (PR)",
               "meta": "Configurações > WhatsApp mostra o botão \"Conectar com o app WhatsApp Business\" (FB.login com featureType whatsapp_business_app_onboarding) e os 7 estados do protótipo, sem mudar o formulário manual de token.",
               "verificacao": "npx vitest run components/features/settings/CoexistenceSection.test.tsx && npx tsc --noEmit",
               "teto_tentativas": 5,
               "subtasks": [
                 {
                   "titulo": "Componente CoexistenceSection (puro) + hook controlador",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Carregar o SDK da Meta e abrir o Embedded Signup v4+",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Estados: não conectado, conectando, sincronizando, histórico importado, histórico recusado, prazo encerrado, desconectado",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Print da tela (evidencia.sh pagina) conferido",
                   "feito": false
                 }
               ],
-              "inicio": "2026-12-08"
+              "inicio": "2026-12-08",
+              "pr": "smartzap#6",
+              "tentativas": 2
             }
           ]
         }
