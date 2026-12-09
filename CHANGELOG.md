@@ -27,6 +27,10 @@ O formato é baseado em **[Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 - **O que muda:** o webhook `history` enfileira lotes no QStash (`/api/whatsapp/coexistence/history-batch`); cada lote grava as mensagens com `payload.source = 'history'`, data original, sem grupos, sem duplicar e sem acionar a IA. Recusa do dono (erro 2593109) grava `coexistenceHistoryStatus = 'declined'`; o último lote grava `completed`.
 - **Por quê:** o atendente vê 6 meses de conversa do app no inbox (RN-04, RN-05).
 - **Deploy pendente:** depende do índice único (PR #3, SQL manual) e do QStash configurado na Vercel; o PR #4 (T2) entra antes.
+### Added — 2026-12-09: desconexão, janela de 24 h e teto de 20 mps (T8 coexistência)
+- **O que muda:** `account_update` com `PARTNER_REMOVED` marca o número como desconectado, cria alerta e faz campanhas e IA pararem; o inbox bloqueia texto livre fora da janela de 24 h da última mensagem do cliente ("Fora da janela de 24h, use template"); campanhas em número com coexistência ativa sobem no máximo 20 mensagens por segundo.
+- **Por quê:** RN-08, RN-10 e RN-12 da coexistência.
+- **Deploy pendente:** depende do PR #4 (roteador); sem SQL.
 ### Added — 2026-12-09: respostas do celular e contatos do app no SmartZap (T7 coexistência)
 - **O que muda:** mensagens enviadas pelo app Business (`smb_message_echoes`) aparecem no inbox como saída "Enviada pelo app" (`payload.source = 'business_app'`), sem duplicar mensagens do próprio SmartZap, e põem a conversa em modo humano sem prazo. Contatos do app (`smb_app_state_sync`): `add` cria/atualiza; `remove` só marca a tag "removido no app".
 - **Por quê:** o cliente não recebe resposta dupla (dono + IA) e o atendente vê o que o dono respondeu (RN-06, RN-07, RN-09, RN-13).

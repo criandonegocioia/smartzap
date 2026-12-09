@@ -14,6 +14,12 @@ import { getActiveSuppressionsByPhone } from '@/lib/phone-suppressions'
 import { maybeAutoSuppressByFailure } from '@/lib/auto-suppression'
 import { createCampaignProgressBroadcaster, broadcastCampaignPhase } from '@/lib/realtime-broadcast-server'
 import { createHash } from 'crypto'
+import {
+  COEXISTENCE_DISCONNECTED_REASON,
+  getCoexistenceStatus,
+  type CoexistenceStatus,
+} from '@/lib/whatsapp/coexistence/connection-status'
+import { resolveCampaignTargetMps } from '@/lib/whatsapp/coexistence/throughput'
 import { getWhatsAppCredentials } from '@/lib/whatsapp-credentials'
 import { fetchWithTimeout, safeJson } from '@/lib/server-http'
 
@@ -646,6 +652,8 @@ const workflowHandler = serve<CampaignWorkflowInput>(
         const adaptiveEnabled = Boolean(adaptiveConfig?.enabled)
         let sawThroughput429 = false
         let limiter: ReturnType<typeof createRateLimiter> | null = null
+        // Estado da coexistência lido no início do batch (teto de 20 mps e bloqueio por desconexão).
+        let coexistenceStatusForBatch: CoexistenceStatus | null = null
 
         let targetMpsForBatch: number | null = null
         const floorDelayMs = Number(adaptiveConfig?.sendFloorDelayMs ?? process.env.WHATSAPP_SEND_FLOOR_DELAY_MS ?? '0')
@@ -1188,10 +1196,44 @@ const workflowHandler = serve<CampaignWorkflowInput>(
             return
           }
 
+          // Coexistência desconectada (PARTNER_REMOVED, CA-14): pausa a campanha com motivo claro.
+          // Contatos ainda não enviados ficam pendentes; os batches seguintes veem "Pausado" e pulam.
+          coexistenceStatusForBatch = await getCoexistenceStatus()
+          if (coexistenceStatusForBatch === 'disconnected') {
+            console.warn(`⏸️ Campaign ${campaignId}: coexistência desconectada, pausando no batch ${batchIndex}`)
+            const nowIso = new Date().toISOString()
+            const baseUpdate = { status: CampaignStatus.PAUSED, updated_at: nowIso }
+            // last_error pode não existir no schema: tenta com ela e repete sem.
+            const { error: pauseError } = await supabase
+              .from('campaigns')
+              .update({ ...baseUpdate, last_error: COEXISTENCE_DISCONNECTED_REASON })
+              .eq('id', campaignId)
+              .eq('status', CampaignStatus.SENDING)
+            if (pauseError) {
+              const { error: retryError } = await supabase
+                .from('campaigns')
+                .update(baseUpdate)
+                .eq('id', campaignId)
+                .eq('status', CampaignStatus.SENDING)
+              if (retryError) console.warn('[Workflow] Falha ao pausar campanha (coexistência):', retryError)
+            }
+
+            await emitWorkflowTrace({
+              traceId,
+              campaignId,
+              step,
+              batchIndex,
+              phase: 'coexistence_disconnected',
+              ok: false,
+              extra: { reason: COEXISTENCE_DISCONNECTED_REASON },
+            })
+            return
+          }
+
+          let adaptiveTargetMps: number | null = null
           if (adaptiveEnabled) {
             const state = await getAdaptiveThrottleState(phoneNumberId)
-            limiter = createRateLimiter(state.targetMps)
-            targetMpsForBatch = state.targetMps
+            adaptiveTargetMps = state.targetMps
 
             await emitWorkflowTrace({
               traceId,
@@ -1206,6 +1248,14 @@ const workflowHandler = serve<CampaignWorkflowInput>(
                 cooldownUntil: state.cooldownUntil || null,
               },
             })
+          }
+
+          // Teto da coexistência (CA-18): número conectado ao app Business sobe no máximo 20 mps.
+          // Sem coexistência, a taxa segue a do turbo (ou sem limitador, como antes).
+          const limiterMps = resolveCampaignTargetMps(adaptiveTargetMps, coexistenceStatusForBatch)
+          if (limiterMps !== null) {
+            limiter = createRateLimiter(limiterMps)
+            targetMpsForBatch = limiterMps
           }
 
           await emitWorkflowTrace({
@@ -1916,7 +1966,9 @@ const workflowHandler = serve<CampaignWorkflowInput>(
                 const update = await recordThroughputExceeded(phoneNumberId)
                 if (limiter) {
                   try {
-                    limiter.updateRate(update.next.targetMps)
+                    limiter.updateRate(
+                      resolveCampaignTargetMps(update.next.targetMps, coexistenceStatusForBatch) ?? update.next.targetMps
+                    )
                   } catch {
                     // best-effort
                   }
@@ -2411,6 +2463,12 @@ const workflowHandler = serve<CampaignWorkflowInput>(
       const current = await campaignDb.getById(campaignId)
       if (current?.status === CampaignStatus.CANCELLED) {
         console.log(`🛑 Campaign ${campaignId} is CANCELLED. Skipping completion update.`)
+        return
+      }
+
+      // Pausada por desconexão da coexistência: mantém "Pausado" (contatos pendentes não foram enviados).
+      if (current?.status === CampaignStatus.PAUSED && (await getCoexistenceStatus()) === 'disconnected') {
+        console.log(`⏸️ Campaign ${campaignId} pausada por coexistência desconectada. Skipping completion update.`)
         return
       }
 

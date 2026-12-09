@@ -16,6 +16,10 @@ import { cn } from '@/lib/utils'
 import { MessageBubble } from './MessageBubble'
 import { MessageInput } from './MessageInput'
 import { ConversationHeader } from './ConversationHeader'
+import {
+  CUSTOMER_SERVICE_WINDOW_CLOSED_MESSAGE,
+  computeCustomerServiceWindow,
+} from '@/lib/inbox/customer-service-window'
 import type {
   InboxConversation,
   InboxMessage,
@@ -183,6 +187,8 @@ export function MessagePanel({
   }
 
   const isOpen = conversation?.status === 'open'
+  // Janela de 24h (CA-11): texto livre só até 24h após a última mensagem do cliente (sem echoes do app Business).
+  const isServiceWindowOpen = computeCustomerServiceWindow(messages).isOpen
 
   return (
     <div className="flex flex-col h-full bg-[var(--ds-bg-base)] relative">
@@ -299,6 +305,7 @@ export function MessagePanel({
         onRefreshQuickReplies={onRefreshQuickReplies}
         conversationId={conversation?.id}
         showAISuggest={isOpen && conversation?.mode === 'human'}
+        blockedReason={isServiceWindowOpen ? null : CUSTOMER_SERVICE_WINDOW_CLOSED_MESSAGE}
       />
     </div>
   )

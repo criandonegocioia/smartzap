@@ -13,6 +13,10 @@ import { fetchWithTimeout, safeJson } from '@/lib/server-http'
 import { CampaignStatus, ContactStatus } from '@/types'
 import { unauthorizedResponse, verifyApiKey } from '@/lib/auth'
 import { createHash } from 'crypto'
+import {
+  COEXISTENCE_DISCONNECTED_REASON,
+  isCoexistenceDisconnected,
+} from '@/lib/whatsapp/coexistence/connection-status'
 
 interface DispatchContact {
   contactId?: string
@@ -217,6 +221,38 @@ export async function POST(request: NextRequest) {
   if (campaignError || !campaignRow) {
     console.error('[Dispatch] Campaign not found:', campaignError)
     return NextResponse.json({ error: 'Campanha não encontrada' }, { status: 404 })
+  }
+
+  // Coexistência desconectada (PARTNER_REMOVED, CA-14): não dispara nada.
+  // Campanha agendada/em envio vira "Falhou" com o motivo em last_error (não some em silêncio);
+  // rascunho fica como está para o usuário disparar depois de reconectar.
+  if (await isCoexistenceDisconnected()) {
+    console.warn(`[Dispatch] Campanha ${campaignId} recusada: coexistência desconectada.`)
+    const nowIso = new Date().toISOString()
+    const baseUpdate = { status: CampaignStatus.FAILED, completed_at: nowIso, updated_at: nowIso }
+    const eligible = [CampaignStatus.SCHEDULED, CampaignStatus.SENDING]
+    // last_error pode não existir no schema: tenta com ela e repete sem (mesmo padrão do markCampaignFailed).
+    const { error: markError } = await supabase
+      .from('campaigns')
+      .update({ ...baseUpdate, last_error: COEXISTENCE_DISCONNECTED_REASON })
+      .eq('id', campaignId)
+      .in('status', eligible)
+    if (markError) {
+      const { error: retryError } = await supabase
+        .from('campaigns')
+        .update(baseUpdate)
+        .eq('id', campaignId)
+        .in('status', eligible)
+      if (retryError) console.warn('[Dispatch] Falha ao marcar campanha como falhou (coexistência):', retryError)
+    }
+
+    return NextResponse.json(
+      {
+        error: COEXISTENCE_DISCONNECTED_REASON,
+        action: 'Reconecte o número ao app WhatsApp Business (coexistência) e dispare a campanha de novo.',
+      },
+      { status: 409 }
+    )
   }
 
   // Validar template (fetched em paralelo acima)
