@@ -41,6 +41,7 @@ import {
     useOnboardingProgress,
     type OnboardingStep,
 } from '@/components/features/onboarding'
+import { shouldShowWhatsAppOnboarding } from '@/components/features/onboarding/onboardingVisibility'
 import {
     SuccessBanner,
     CredentialsModal,
@@ -384,7 +385,13 @@ export function DashboardShell({
     // Determina se deve mostrar o modal de onboarding do WhatsApp
     // Mostra quando: infra OK E onboarding não marcado como completo no banco
     // Só mostra modal de onboarding após carregar status do banco (evita flash)
-    const showWhatsAppOnboarding = !needsSetup && !isOnboardingStatusLoading && !isOnboardingCompletedInDb
+    // Não mostra em /settings: é lá que fica a coexistência (caminho "Já uso o app WhatsApp Business")
+    const showWhatsAppOnboarding = shouldShowWhatsAppOnboarding({
+        pathname,
+        needsSetup,
+        isLoading: isOnboardingStatusLoading,
+        completed: !!isOnboardingCompletedInDb,
+    })
 
     // Se WhatsApp já conectado mas onboarding não completo, força ir para step de webhook
     const onboardingForceStep = isWhatsAppConnected && !isOnboardingCompletedInDb

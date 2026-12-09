@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   Dialog,
   DialogContent,
@@ -9,6 +10,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { useOnboardingProgress, OnboardingStep } from './hooks/useOnboardingProgress';
+import { COEXISTENCE_SETTINGS_HREF } from './onboardingVisibility';
 
 // Steps
 import { WelcomeStep } from './steps/WelcomeStep';
@@ -174,6 +176,7 @@ interface OnboardingModalProps {
 }
 
 export function OnboardingModal({ isConnected, onSaveCredentials, onMarkComplete, forceStep, onClose, tutorialMode = false }: OnboardingModalProps) {
+  const router = useRouter();
   const {
     progress,
     isLoaded,
@@ -259,6 +262,9 @@ export function OnboardingModal({ isConnected, onSaveCredentials, onMarkComplete
         return (
           <WelcomeStep
             onSelectPath={(path) => startOnboarding(path)}
+            // Coexistência: leva a Configurações (o DashboardShell não mostra este modal lá).
+            // Não marca o onboarding como completo: isso só acontece com o número conectado.
+            onSelectCoexistence={() => router.push(COEXISTENCE_SETTINGS_HREF)}
           />
         );
 
