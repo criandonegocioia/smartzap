@@ -66,7 +66,7 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 4,
-              "status": "Em revisão (PR)",
+              "status": "Mergeado",
               "meta": "POST /api/whatsapp/coexistence/onboard troca o código pelo token, assina o app no WABA, grava phoneNumberId, businessAccountId, accessToken e coexistenceOnboardedAt via settingsDb.set, nunca chama /register, e chama smb_app_data (contatos e histórico) gravando os dois request_id.",
               "verificacao": "npx vitest run lib/whatsapp/coexistence/onboard.test.ts && npx tsc --noEmit",
               "teto_tentativas": 5,
@@ -94,7 +94,8 @@
               ],
               "inicio": "2026-12-08",
               "pr": "smartzap#5",
-              "tentativas": 1
+              "tentativas": 1,
+              "fim": "2026-12-09"
             },
             {
               "id": "T5",
@@ -128,7 +129,7 @@
                 }
               ],
               "inicio": "2026-12-08",
-              "pr": "smartzap#6",
+              "pr": "smartzap#11",
               "tentativas": 2
             }
           ]
@@ -157,7 +158,7 @@
               "prioridade": "P0",
               "sprint": null,
               "estimativa_h": 3,
-              "status": "Em revisão (PR)",
+              "status": "Mergeado",
               "meta": "verifyMetaWebhookSignature usa metaAppSecret do banco com META_APP_SECRET de reserva e recusa sem segredo (salvo WEBHOOK_SIGNATURE_MODE=open, para rollback); o laço de changes despacha history, smb_message_echoes, smb_app_state_sync e account_update para handlers próprios, sem mudar messages e statuses.",
               "verificacao": "npx vitest run lib/webhook-signature.test.ts lib/whatsapp/coexistence/router.test.ts && npx tsc --noEmit",
               "teto_tentativas": 5,
@@ -181,7 +182,8 @@
               ],
               "inicio": "2026-12-08",
               "pr": "smartzap#4",
-              "tentativas": 1
+              "tentativas": 1,
+              "fim": "2026-12-09"
             }
           ]
         }
@@ -209,7 +211,7 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 1,
-              "status": "Em revisão (PR)",
+              "status": "Mergeado",
               "meta": "Migração nova cria índice único parcial em inbox_messages(whatsapp_message_id) where not null, com a consulta de duplicatas documentada no topo do arquivo.",
               "verificacao": "ls supabase/migrations/ | grep -q coexistence_unique_wamid && grep -q 'CREATE UNIQUE INDEX' supabase/migrations/*coexistence_unique_wamid.sql",
               "teto_tentativas": 3,
@@ -225,7 +227,8 @@
               ],
               "pr": "smartzap#3",
               "tentativas": 1,
-              "inicio": "2026-12-08"
+              "inicio": "2026-12-08",
+              "fim": "2026-12-09"
             },
             {
               "id": "T6",
@@ -236,7 +239,7 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 4,
-              "status": "Em revisão (PR)",
+              "status": "Mergeado",
               "meta": "O handler history enfileira lotes no QStash; cada lote grava as mensagens com payload.source = 'history', ignora grupos e duplicatas, nunca chama a IA; o erro 2593109 grava coexistenceHistoryStatus = 'declined' em settings.",
               "verificacao": "npx vitest run lib/whatsapp/coexistence/history.test.ts && npx tsc --noEmit",
               "teto_tentativas": 5,
@@ -264,7 +267,8 @@
               ],
               "inicio": "2026-12-09",
               "pr": "smartzap#9",
-              "tentativas": 1
+              "tentativas": 1,
+              "fim": "2026-12-09"
             }
           ]
         }
@@ -294,7 +298,7 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 1,
-              "status": "Em revisão (PR)",
+              "status": "Mergeado",
               "meta": "switchToHumanMode com 0 (ou sem argumento) grava human_mode_expires_at = null e a conversa não volta sozinha para o bot; com N minutos grava agora + N.",
               "verificacao": "npx vitest run lib/inbox/inbox-db.human-mode.test.ts && npx tsc --noEmit",
               "teto_tentativas": 3,
@@ -314,7 +318,8 @@
               ],
               "pr": "smartzap#2",
               "tentativas": 1,
-              "inicio": "2026-12-08"
+              "inicio": "2026-12-08",
+              "fim": "2026-12-09"
             },
             {
               "id": "T7",
