@@ -856,14 +856,17 @@ export function isHumanModeExpired(expiresAt: string | null | undefined): boolea
 /**
  * Switch conversation to human mode with auto-expiration
  * @param conversationId - The conversation ID
- * @param timeoutMs - Timeout in milliseconds (default: 0 = nunca expira)
+ * @param timeoutMs - Timeout in milliseconds (default: 0 = nunca expira).
+ *   0, negativo ou inválido grava `human_mode_expires_at = null` (sem prazo:
+ *   a conversa só volta para o bot por ação explícita). Antes, 0 gravava
+ *   "expira agora" e a IA retomava na próxima mensagem.
  */
 export async function switchToHumanMode(
   conversationId: string,
   timeoutMs: number = DEFAULT_HUMAN_MODE_TIMEOUT_MS
 ): Promise<void> {
   const supabase = getClient()
-  const expiresAt = new Date(Date.now() + timeoutMs).toISOString()
+  const expiresAt = timeoutMs > 0 ? new Date(Date.now() + timeoutMs).toISOString() : null
 
   const { error } = await supabase
     .from('inbox_conversations')
@@ -877,7 +880,7 @@ export async function switchToHumanMode(
     throw new Error(`Failed to switch to human mode: ${error.message}`)
   }
 
-  console.log(`[Inbox] Switched conversation ${conversationId} to human mode (expires: ${expiresAt})`)
+  console.log(`[Inbox] Switched conversation ${conversationId} to human mode (expires: ${expiresAt ?? 'never'})`)
 }
 
 /**
