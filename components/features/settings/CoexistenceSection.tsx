@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useId, useState } from 'react'
-import { Check, Clock, Loader2, Pencil, RefreshCw, Save, Smartphone } from 'lucide-react'
+import { Check, Clock, Eye, EyeOff, Loader2, Pencil, RefreshCw, Save, Smartphone } from 'lucide-react'
 import { SectionHeader } from '@/components/ui/section-header'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -9,6 +9,8 @@ import { Label } from '@/components/ui/label'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
   EMBEDDED_SIGNUP_CONFIG_ID_PATTERN,
+  META_APP_ID_PATTERN,
+  META_APP_SECRET_PATTERN,
   type CoexistenceState,
 } from '@/lib/whatsapp/coexistence/status'
 import { COEXISTENCE_SECTION_ID } from '@/components/features/onboarding/onboardingVisibility'
@@ -29,6 +31,11 @@ export interface CoexistenceSectionProps {
   onSaveConfig?: (configId: string) => Promise<void> | void
   /** Sem `metaAppId` em settings: botão desabilitado. */
   appIdMissing?: boolean
+  /** App ID da Meta gravado em settings (público; o secret nunca chega à tela). */
+  metaAppId?: string | null
+  isSavingMetaApp?: boolean
+  /** Grava App ID e App Secret da Meta. Sem esta prop, os campos não aparecem. Rejeita em caso de erro. */
+  onSaveMetaApp?: (data: MetaAppFormValues) => Promise<void> | void
   canSync: boolean
   isSyncing?: boolean
   onboardedAt?: string | null
@@ -152,8 +159,166 @@ function ConfigIdField({ configId, isSaving, onSave }: ConfigIdFieldProps) {
         </p>
       )}
       <p className="text-xs text-[var(--ds-text-muted)]">
-        Onde achar: painel da Meta (developers.facebook.com) &gt; seu app &gt; WhatsApp &gt; Embedded Signup &gt;
-        Configurações. Copie o ID da configuração.
+        Onde achar: painel da Meta &gt; seu app &gt; Login do Facebook para Empresas &gt; Configurações (crie uma com
+        a variação &apos;Cadastro incorporado do WhatsApp&apos; e token sem expiração) e copie a Identificação da
+        configuração.
+      </p>
+    </form>
+  )
+}
+
+export interface MetaAppFormValues {
+  appId: string
+  /** Vazio só ao alterar um App ID já gravado: a rota mantém o secret atual. */
+  appSecret: string
+}
+
+interface MetaAppFieldProps {
+  appId?: string | null
+  isSaving?: boolean
+  onSave: (data: MetaAppFormValues) => Promise<void> | void
+}
+
+/**
+ * App ID e App Secret da Meta direto na seção: quem usa a coexistência ainda não tem
+ * Phone Number ID, WABA ID e token (vêm do Embedded Signup), então não dá para usar o
+ * formulário "Configuração da API". O secret nunca é exibido nem logado.
+ */
+function MetaAppField({ appId, isSaving, onSave }: MetaAppFieldProps) {
+  const appIdInputId = useId()
+  const secretInputId = useId()
+  const [isEditing, setIsEditing] = useState(false)
+  const [appIdDraft, setAppIdDraft] = useState('')
+  const [secretDraft, setSecretDraft] = useState('')
+  const [showSecret, setShowSecret] = useState(false)
+  const [validationError, setValidationError] = useState<string | null>(null)
+
+  const startEditing = () => {
+    setAppIdDraft(appId ?? '')
+    setSecretDraft('')
+    setShowSecret(false)
+    setValidationError(null)
+    setIsEditing(true)
+  }
+
+  const cancelEditing = () => {
+    setSecretDraft('')
+    setValidationError(null)
+    setIsEditing(false)
+  }
+
+  // Ao alterar um App ID já gravado, o secret em branco mantém o atual (a rota só grava se vier preenchido).
+  const secretRequired = !appId
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const nextAppId = appIdDraft.trim()
+    const nextSecret = secretDraft.trim()
+    if (!META_APP_ID_PATTERN.test(nextAppId)) {
+      setValidationError('App ID: use só números, de 5 a 30 dígitos.')
+      return
+    }
+    if (secretRequired && !nextSecret) {
+      setValidationError('Informe a Chave Secreta do Aplicativo (App Secret).')
+      return
+    }
+    if (nextSecret && !META_APP_SECRET_PATTERN.test(nextSecret)) {
+      setValidationError('Chave Secreta: use de 16 a 64 caracteres hexadecimais (0-9 e a-f).')
+      return
+    }
+    setValidationError(null)
+    try {
+      await onSave({ appId: nextAppId, appSecret: nextSecret })
+      setSecretDraft('')
+      setShowSecret(false)
+      setIsEditing(false)
+    } catch {
+      // O controller já mostra o erro (toast); os campos continuam abertos para corrigir.
+    }
+  }
+
+  if (appId && !isEditing) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm" data-testid="coexistence-meta-app">
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-[var(--ds-text-muted)]">Aplicativo da Meta</span>
+          <span className="font-mono text-[var(--ds-text-primary)]">App ID: {appId}</span>
+        </div>
+        <Button type="button" variant="outline" size="sm" onClick={startEditing}>
+          <Pencil className="h-4 w-4" aria-hidden="true" />
+          Alterar
+        </Button>
+      </div>
+    )
+  }
+
+  return (
+    <form className="flex flex-col gap-3" onSubmit={handleSubmit} noValidate data-testid="coexistence-meta-app-form">
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={appIdInputId}>ID do Aplicativo (Meta App ID)</Label>
+        <Input
+          id={appIdInputId}
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder="Ex.: 1234567890123456"
+          className="max-w-xs"
+          value={appIdDraft}
+          aria-invalid={validationError?.startsWith('App ID') ? true : undefined}
+          onChange={(event) => setAppIdDraft(event.target.value)}
+          disabled={isSaving}
+        />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={secretInputId}>Chave Secreta do Aplicativo (App Secret)</Label>
+        <div className="flex max-w-xs gap-2">
+          <Input
+            id={secretInputId}
+            type={showSecret ? 'text' : 'password'}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={secretRequired ? '' : 'Em branco mantém a chave atual'}
+            value={secretDraft}
+            aria-invalid={validationError && !validationError.startsWith('App ID') ? true : undefined}
+            onChange={(event) => setSecretDraft(event.target.value)}
+            disabled={isSaving}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => setShowSecret((value) => !value)}
+            aria-label={showSecret ? 'Ocultar chave secreta' : 'Mostrar chave secreta'}
+            aria-pressed={showSecret}
+            disabled={isSaving}
+          >
+            {showSecret ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+          </Button>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={isSaving || !appIdDraft.trim()}>
+          {isSaving ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Save className="h-4 w-4" aria-hidden="true" />
+          )}
+          Salvar
+        </Button>
+        {appId && (
+          <Button type="button" variant="outline" onClick={cancelEditing} disabled={isSaving}>
+            Cancelar
+          </Button>
+        )}
+      </div>
+      {validationError && (
+        <p className="text-xs text-red-400" role="alert">
+          {validationError}
+        </p>
+      )}
+      <p className="text-xs text-[var(--ds-text-muted)]">
+        Onde achar: painel da Meta (developers.facebook.com) &gt; seu app &gt; Configurações do app &gt; Básico. Copie o
+        ID do Aplicativo e a Chave Secreta do Aplicativo (clique em Mostrar). Não precisa dos dados do número: eles vêm
+        da conexão com o app WhatsApp Business.
       </p>
     </form>
   )
@@ -184,6 +349,9 @@ export function CoexistenceSection({
   isSavingConfig,
   onSaveConfig,
   appIdMissing,
+  metaAppId,
+  isSavingMetaApp,
+  onSaveMetaApp,
   canSync,
   isSyncing,
   onboardedAt,
@@ -221,7 +389,9 @@ export function CoexistenceSection({
       )}
       {!configMissing && appIdMissing && !isLoading && (
         <p className="text-xs text-[var(--ds-text-muted)]">
-          Preencha o App ID da Meta (Meta App) no formulário de credenciais abaixo.
+          {onSaveMetaApp
+            ? 'Preencha o ID do Aplicativo e a Chave Secreta da Meta nesta seção e clique em Salvar.'
+            : 'Falta o ID do Aplicativo da Meta (Meta App ID).'}
         </p>
       )}
     </div>
@@ -418,11 +588,17 @@ export function CoexistenceSection({
       )
   }
 
-  // O campo some enquanto a janela da Meta está aberta e enquanto o status carrega.
+  // Os campos somem enquanto a janela da Meta está aberta e enquanto o status carrega.
+  const showSetupFields = state !== 'connecting' && !isLoading
   const configBlock =
-    onSaveConfig && state !== 'connecting' && !isLoading ? (
+    onSaveConfig && showSetupFields ? (
       <ConfigIdField configId={configId} isSaving={isSavingConfig} onSave={onSaveConfig} />
     ) : null
+  const metaAppBlock =
+    onSaveMetaApp && showSetupFields ? (
+      <MetaAppField appId={metaAppId} isSaving={isSavingMetaApp} onSave={onSaveMetaApp} />
+    ) : null
+  const metaAppPending = !metaAppId
 
   return (
     <section
@@ -451,12 +627,17 @@ export function CoexistenceSection({
         </Alert>
       )}
 
+      {/* O que falta configurar vem antes do botão; o que já está gravado fica no rodapé com "Alterar". */}
+      {metaAppBlock && metaAppPending && <div className="mb-6">{metaAppBlock}</div>}
       {configBlock && configMissing && <div className="mb-6">{configBlock}</div>}
 
       {body}
 
-      {configBlock && !configMissing && (
-        <div className="mt-6 pt-4 border-t border-[var(--ds-border-default)]">{configBlock}</div>
+      {((metaAppBlock && !metaAppPending) || (configBlock && !configMissing)) && (
+        <div className="mt-6 pt-4 border-t border-[var(--ds-border-default)] flex flex-col gap-4">
+          {metaAppBlock && !metaAppPending && metaAppBlock}
+          {configBlock && !configMissing && configBlock}
+        </div>
       )}
     </section>
   )
