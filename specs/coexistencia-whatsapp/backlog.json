@@ -377,29 +377,31 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 4,
-              "status": "Em andamento",
+              "status": "Em revisão (PR)",
               "meta": "account_update PARTNER_REMOVED grava coexistenceStatus = 'disconnected', cria alerta e faz o dispatch de campanha e a IA recusarem esse número; o envio livre do inbox é bloqueado fora de 24 h da última mensagem recebida; o limitador da campanha usa no máximo 20 mps quando a coexistência está ativa.",
               "verificacao": "npx vitest run lib/whatsapp/coexistence/partner-removed.test.ts lib/inbox/customer-service-window.test.ts lib/whatsapp/coexistence/throughput.test.ts && npx tsc --noEmit",
               "teto_tentativas": 5,
               "subtasks": [
                 {
                   "titulo": "Handler PARTNER_REMOVED + alerta + bloqueio de campanha e IA (CA-14)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Janela de 24 h antes do envio livre + aviso na tela (CA-11)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Teto de 20 mps no workflow/route.ts:1193 (CA-18)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Banner de desconectado na tela de campanhas + print",
                   "feito": false
                 }
               ],
-              "inicio": "2026-12-09"
+              "inicio": "2026-12-09",
+              "pr": "smartzap#10",
+              "tentativas": 1
             }
           ]
         }
