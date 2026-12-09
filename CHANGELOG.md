@@ -6,6 +6,11 @@ O formato é baseado em **[Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ## [Unreleased]
 
+### Added — 2026-12-09: ID do Embedded Signup pela tela (T9 coexistência)
+- **O que muda:** em Configurações > WhatsApp, a seção "Conectar com o app WhatsApp Business" ganha o campo "ID da configuração do Embedded Signup" com botão Salvar (e o texto de onde achar o ID no painel da Meta). Com o ID gravado, a tela mostra o valor e a ação "Alterar". Nova rota `POST /api/whatsapp/coexistence/config` (Zod: só dígitos, de 5 a 30; grava `metaEmbeddedSignupConfigId` com `settingsDb.set`, que invalida o cache Redis `settings:metaEmbeddedSignupConfigId`) e `DELETE` na mesma rota para limpar. Depois de salvar, o status é recarregado e o botão Conectar habilita.
+- **Por quê:** a chave só era lida; gravar exigia SQL manual no Supabase (passo 7 da implantação).
+- **Deploy pendente:** nenhum (sem SQL; vai no deploy normal da Vercel).
+
 ### Fix — 2026-12-08: modo humano sem prazo (T1 coexistência)
 - **O que muda:** `switchToHumanMode` com 0 ou sem argumento deixa `human_mode_expires_at` nulo (nunca expira); com N minutos expira em N minutos.
 - **Por quê:** o padrão 0 gravava "expira agora" e a IA voltava na hora. Necessário para a coexistência (P-5).

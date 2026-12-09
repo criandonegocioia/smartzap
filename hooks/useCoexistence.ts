@@ -67,6 +67,25 @@ export function useCoexistence() {
     },
   })
 
+  const saveConfigMutation = useMutation({
+    mutationFn: coexistenceService.saveConfigId,
+    onSuccess: () => {
+      // O status traz o configId: com ele, o botão "Conectar" habilita.
+      void queryClient.invalidateQueries({ queryKey: COEXISTENCE_STATUS_KEY })
+      toast.success('ID da configuração do Embedded Signup salvo.')
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : 'Falha ao salvar o ID da configuração.')
+    },
+  })
+
+  const saveConfigId = useCallback(
+    async (value: string) => {
+      await saveConfigMutation.mutateAsync(value)
+    },
+    [saveConfigMutation]
+  )
+
   const removeListener = useCallback(() => {
     if (listenerRef.current) {
       window.removeEventListener('message', listenerRef.current)
@@ -143,6 +162,9 @@ export function useCoexistence() {
     isLoading: statusQuery.isLoading,
     loadError: statusQuery.error instanceof Error ? statusQuery.error.message : null,
     configMissing: !configId,
+    configId,
+    isSavingConfig: saveConfigMutation.isPending,
+    onSaveConfig: saveConfigId,
     appIdMissing: !appId,
     canSync: Boolean(status?.canSync),
     isSyncing: syncMutation.isPending,

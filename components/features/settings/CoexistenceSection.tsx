@@ -1,11 +1,16 @@
 'use client'
 
-import React from 'react'
-import { Check, Clock, Loader2, RefreshCw, Smartphone } from 'lucide-react'
+import React, { useId, useState } from 'react'
+import { Check, Clock, Loader2, Pencil, RefreshCw, Save, Smartphone } from 'lucide-react'
 import { SectionHeader } from '@/components/ui/section-header'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import type { CoexistenceState } from '@/lib/whatsapp/coexistence/status'
+import {
+  EMBEDDED_SIGNUP_CONFIG_ID_PATTERN,
+  type CoexistenceState,
+} from '@/lib/whatsapp/coexistence/status'
 
 /** Estados da tela: os do servidor mais "conectando" (janela da Meta aberta). */
 export type CoexistenceViewState = CoexistenceState | 'connecting'
@@ -16,6 +21,11 @@ export interface CoexistenceSectionProps {
   loadError?: string | null
   /** Sem `metaEmbeddedSignupConfigId` em settings: botão desabilitado. */
   configMissing: boolean
+  /** ID da configuração do Embedded Signup gravado em settings (público). */
+  configId?: string | null
+  isSavingConfig?: boolean
+  /** Grava o ID da configuração. Sem esta prop, o campo não aparece. Rejeita em caso de erro. */
+  onSaveConfig?: (configId: string) => Promise<void> | void
   /** Sem `metaAppId` em settings: botão desabilitado. */
   appIdMissing?: boolean
   canSync: boolean
@@ -51,6 +61,103 @@ const CONNECT_STEPS = [
   'No celular, leia o QR code e aceite compartilhar contatos e histórico.',
 ]
 
+interface ConfigIdFieldProps {
+  configId?: string | null
+  isSaving?: boolean
+  onSave: (configId: string) => Promise<void> | void
+}
+
+/** Campo do ID da configuração do Embedded Signup: grava sem SQL e mostra o valor atual. */
+function ConfigIdField({ configId, isSaving, onSave }: ConfigIdFieldProps) {
+  const inputId = useId()
+  const [isEditing, setIsEditing] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [validationError, setValidationError] = useState<string | null>(null)
+
+  const startEditing = () => {
+    setDraft(configId ?? '')
+    setValidationError(null)
+    setIsEditing(true)
+  }
+
+  const cancelEditing = () => {
+    setValidationError(null)
+    setIsEditing(false)
+  }
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const value = draft.trim()
+    if (!EMBEDDED_SIGNUP_CONFIG_ID_PATTERN.test(value)) {
+      setValidationError('Use só números, de 5 a 30 dígitos.')
+      return
+    }
+    setValidationError(null)
+    try {
+      await onSave(value)
+      setIsEditing(false)
+    } catch {
+      // O controller já mostra o erro (toast); o campo continua aberto para corrigir.
+    }
+  }
+
+  if (configId && !isEditing) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm" data-testid="coexistence-config-id">
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-[var(--ds-text-muted)]">ID da configuração do Embedded Signup</span>
+          <span className="font-mono text-[var(--ds-text-primary)]">{configId}</span>
+        </div>
+        <Button type="button" variant="outline" size="sm" onClick={startEditing}>
+          <Pencil className="h-4 w-4" aria-hidden="true" />
+          Alterar
+        </Button>
+      </div>
+    )
+  }
+
+  return (
+    <form className="flex flex-col gap-2" onSubmit={handleSubmit} noValidate>
+      <Label htmlFor={inputId}>ID da configuração do Embedded Signup</Label>
+      <div className="flex flex-wrap gap-2">
+        <Input
+          id={inputId}
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder="Ex.: 1234567890123456"
+          className="max-w-xs"
+          value={draft}
+          aria-invalid={validationError ? true : undefined}
+          onChange={(event) => setDraft(event.target.value)}
+          disabled={isSaving}
+        />
+        <Button type="submit" disabled={isSaving || !draft.trim()}>
+          {isSaving ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Save className="h-4 w-4" aria-hidden="true" />
+          )}
+          Salvar
+        </Button>
+        {configId && (
+          <Button type="button" variant="outline" onClick={cancelEditing} disabled={isSaving}>
+            Cancelar
+          </Button>
+        )}
+      </div>
+      {validationError && (
+        <p className="text-xs text-red-400" role="alert">
+          {validationError}
+        </p>
+      )}
+      <p className="text-xs text-[var(--ds-text-muted)]">
+        Onde achar: painel da Meta (developers.facebook.com) &gt; seu app &gt; WhatsApp &gt; Embedded Signup &gt;
+        Configurações. Copie o ID da configuração.
+      </p>
+    </form>
+  )
+}
+
 function ActiveBadge() {
   return (
     <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-900 text-emerald-50">
@@ -72,6 +179,9 @@ export function CoexistenceSection({
   isLoading,
   loadError,
   configMissing,
+  configId,
+  isSavingConfig,
+  onSaveConfig,
   appIdMissing,
   canSync,
   isSyncing,
@@ -299,6 +409,12 @@ export function CoexistenceSection({
       )
   }
 
+  // O campo some enquanto a janela da Meta está aberta e enquanto o status carrega.
+  const configBlock =
+    onSaveConfig && state !== 'connecting' && !isLoading ? (
+      <ConfigIdField configId={configId} isSaving={isSavingConfig} onSave={onSaveConfig} />
+    ) : null
+
   return (
     <section className="glass-panel rounded-2xl p-8" data-testid="coexistence-section" data-state={state}>
       <SectionHeader
@@ -321,7 +437,13 @@ export function CoexistenceSection({
         </Alert>
       )}
 
+      {configBlock && configMissing && <div className="mb-6">{configBlock}</div>}
+
       {body}
+
+      {configBlock && !configMissing && (
+        <div className="mt-6 pt-4 border-t border-[var(--ds-border-default)]">{configBlock}</div>
+      )}
     </section>
   )
 }

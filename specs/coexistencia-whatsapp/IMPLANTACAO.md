@@ -32,7 +32,7 @@ Status geral: 3 de 10 passos feitos
 | 4 | Gravar o App Secret do app Meta 1627226575279532 (Configurações > Meta App, rota POST /api/settings/meta-app grava metaAppSecret) | David | config | Hoje settings NÃO tem metaAppSecret (consulta 09/12): todo POST da Meta volta 401. Depois de gravar: POST assinado com o segredo → 200; sem assinatura → 401 | ⏳ pendente | pendente |
 | 5 | Variáveis da Vercel para a fila do histórico: QSTASH_TOKEN, QSTASH_CURRENT_SIGNING_KEY, QSTASH_NEXT_SIGNING_KEY e SMARTZAP_API_KEY (enviada no Authorization para passar pelo proxy.ts) | David | config | Sem as 4 o histórico é processado na hora, sem fila (history.ts:96-101), com risco de estourar o tempo da função em histórico grande. Com elas: lote publicado aparece no painel do QStash com 200 em /api/whatsapp/coexistence/history-batch | ⏳ pendente | pendente |
 | 6 | Meta: confirmar Tech Provider / acesso avançado (P-1) e criar a configuração do Embedded Signup v4 com whatsapp_business_app_onboarding | David | config | App com acesso avançado a whatsapp_business_messaging e whatsapp_business_management; Configuration ID em mãos | ⏳ pendente | pendente |
-| 7 | Gravar metaEmbeddedSignupConfigId em settings (não há tela nem API para essa chave; só SQL) | David | sql | Configurações > WhatsApp: botão 'Conectar com o app WhatsApp Business' habilitado; GET /api/whatsapp/coexistence/status traz o config id | ⏳ pendente | pendente |
+| 7 | Gravar o ID da configuração do Embedded Signup pela tela Configurações > WhatsApp (campo da seção Conectar com o app WhatsApp Business; grava metaEmbeddedSignupConfigId em settings) | David | config | Depois de Salvar: a tela mostra o ID com a ação 'Alterar' e o botão 'Conectar com o app WhatsApp Business' habilita sem recarregar; GET /api/whatsapp/coexistence/status traz o config id | ⏳ pendente | pendente |
 | 8 | Webhook do app: URL https://smartzap-v2.vercel.app/api/webhook + verify token, assinar messages, history, smb_message_echoes, smb_app_state_sync e account_update; publicar o app | David | config | Verificação do webhook (GET hub.challenge) ok e os 5 campos aparecem como assinados; app em modo Live | ⏳ pendente | pendente |
 | 9 | Onboarding real do +55 85 99450-0880 pelo botão e teste de aceite (CA-01 a CA-19) | David | teste | Estado 'Conectado'; histórico em inbox_messages com created_at original; mensagem enviada pelo app aparece com 'Enviada pelo app'; IA não responde em conversa assumida; campanha limitada a 20 mps | ⏳ pendente | pendente |
 | 10 | Marcar No ar e comunicar | David | comunicacao | Painel mostra o épico No ar | ⏳ pendente | pendente |
@@ -175,7 +175,7 @@ developers.facebook.com > app 1627226575279532 > WhatsApp > Embedded Signup > Co
 - Resultado: ⏳ pendente
 - Data: —
 
-## 7. Gravar metaEmbeddedSignupConfigId em settings (não há tela nem API para essa chave; só SQL)
+## 7. Gravar o ID da configuração do Embedded Signup pela tela Configurações > WhatsApp (campo da seção Conectar com o app WhatsApp Business; grava metaEmbeddedSignupConfigId em settings)
 
 - **Responsável:** David
 - **Depende de:** 6
@@ -184,16 +184,16 @@ developers.facebook.com > app 1627226575279532 > WhatsApp > Embedded Signup > Co
 **Comando**
 
 ```bash
-insert into settings(key,value,updated_at) values ('metaEmbeddedSignupConfigId','<CONFIG_ID>',now()) on conflict (key) do update set value=excluded.value, updated_at=now();  -- cache Redis settings:metaEmbeddedSignupConfigId expira em 60 s (supabase-db.ts:1774); ou apagar a chave no Upstash
+Configurações > WhatsApp > campo 'ID da configuração do Embedded Signup' > colar o Configuration ID do passo 6 > Salvar (rota POST /api/whatsapp/coexistence/config; só dígitos, 5 a 30; o settingsDb.set invalida o cache Redis settings:metaEmbeddedSignupConfigId). Para trocar: botão 'Alterar'. Exige o deploy do PR deste campo (T9).
 ```
 
 **Teste realizado**
 
-- Descrição: Configurações > WhatsApp: botão 'Conectar com o app WhatsApp Business' habilitado; GET /api/whatsapp/coexistence/status traz o config id
+- Descrição: Depois de Salvar: a tela mostra o ID com a ação 'Alterar' e o botão 'Conectar com o app WhatsApp Business' habilita sem recarregar; GET /api/whatsapp/coexistence/status traz o config id
 - Resultado: ⏳ pendente
 - Data: —
 
-**Rollback:** delete from settings where key='metaEmbeddedSignupConfigId';
+**Rollback:** DELETE /api/whatsapp/coexistence/config (sessão ou API key) limpa a chave; ou 'Alterar' na tela para gravar outro ID
 
 ## 8. Webhook do app: URL https://smartzap-v2.vercel.app/api/webhook + verify token, assinar messages, history, smb_message_echoes, smb_app_state_sync e account_update; publicar o app
 
@@ -256,7 +256,7 @@ backlog.py pr ... --status 'No ar' (T1–T8) + painel republicado
 - [ ] 4. Gravar o App Secret do app Meta 1627226575279532 (Configurações > Meta App, rota POST /api/settings/meta-app grava metaAppSecret) (David)
 - [ ] 5. Variáveis da Vercel para a fila do histórico: QSTASH_TOKEN, QSTASH_CURRENT_SIGNING_KEY, QSTASH_NEXT_SIGNING_KEY e SMARTZAP_API_KEY (enviada no Authorization para passar pelo proxy.ts) (David)
 - [ ] 6. Meta: confirmar Tech Provider / acesso avançado (P-1) e criar a configuração do Embedded Signup v4 com whatsapp_business_app_onboarding (David)
-- [ ] 7. Gravar metaEmbeddedSignupConfigId em settings (não há tela nem API para essa chave; só SQL) (David)
+- [ ] 7. Gravar o ID da configuração do Embedded Signup pela tela Configurações > WhatsApp (campo da seção Conectar com o app WhatsApp Business; grava metaEmbeddedSignupConfigId em settings) (David)
 - [ ] 8. Webhook do app: URL https://smartzap-v2.vercel.app/api/webhook + verify token, assinar messages, history, smb_message_echoes, smb_app_state_sync e account_update; publicar o app (David)
 - [ ] 9. Onboarding real do +55 85 99450-0880 pelo botão e teste de aceite (CA-01 a CA-19) (David)
 - [ ] 10. Marcar No ar e comunicar (David)

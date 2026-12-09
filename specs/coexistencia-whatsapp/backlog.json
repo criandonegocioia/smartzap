@@ -530,21 +530,21 @@
     },
     {
       "ordem": 7,
-      "passo": "Gravar metaEmbeddedSignupConfigId em settings (não há tela nem API para essa chave; só SQL)",
+      "passo": "Gravar o ID da configuração do Embedded Signup pela tela Configurações > WhatsApp (campo da seção Conectar com o app WhatsApp Business; grava metaEmbeddedSignupConfigId em settings)",
       "responsavel": "David",
-      "tipo": "sql",
+      "tipo": "config",
       "status": "pendente",
       "depende_de": [
         6
       ],
-      "comando": "insert into settings(key,value,updated_at) values ('metaEmbeddedSignupConfigId','<CONFIG_ID>',now()) on conflict (key) do update set value=excluded.value, updated_at=now();  -- cache Redis settings:metaEmbeddedSignupConfigId expira em 60 s (supabase-db.ts:1774); ou apagar a chave no Upstash",
+      "comando": "Configurações > WhatsApp > campo 'ID da configuração do Embedded Signup' > colar o Configuration ID do passo 6 > Salvar (rota POST /api/whatsapp/coexistence/config; só dígitos, 5 a 30; o settingsDb.set invalida o cache Redis settings:metaEmbeddedSignupConfigId). Para trocar: botão 'Alterar'. Exige o deploy do PR deste campo (T9).",
       "teste": {
-        "descricao": "Configurações > WhatsApp: botão 'Conectar com o app WhatsApp Business' habilitado; GET /api/whatsapp/coexistence/status traz o config id",
+        "descricao": "Depois de Salvar: a tela mostra o ID com a ação 'Alterar' e o botão 'Conectar com o app WhatsApp Business' habilita sem recarregar; GET /api/whatsapp/coexistence/status traz o config id",
         "resultado": "pendente",
         "data": null
       },
       "evidencias": [],
-      "rollback": "delete from settings where key='metaEmbeddedSignupConfigId';"
+      "rollback": "DELETE /api/whatsapp/coexistence/config (sessão ou API key) limpa a chave; ou 'Alterar' na tela para gravar outro ID"
     },
     {
       "ordem": 8,
