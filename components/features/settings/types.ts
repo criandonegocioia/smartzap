@@ -2,6 +2,7 @@ import { AppSettings, CalendarBookingConfig, WorkflowExecutionConfig } from '../
 import { AccountLimits } from '../../../lib/meta-limits';
 import { PhoneNumber } from '../../../hooks/useSettings';
 import type { AiPromptsConfig, AiRoutesConfig } from '../../../lib/ai/ai-center-defaults';
+import type { CoexistenceSectionProps } from './CoexistenceSection';
 
 // ============================================================================
 // Shared Types
@@ -195,6 +196,9 @@ export interface SettingsViewProps {
   metaApp?: MetaAppInfo | null;
   metaAppLoading?: boolean;
   refreshMetaApp?: () => void;
+
+  // Coexistência (app WhatsApp Business + Cloud API) — opcional
+  coexistence?: CoexistenceSectionProps;
 
   // Test Contact
   testContact?: { name?: string; phone: string } | null;

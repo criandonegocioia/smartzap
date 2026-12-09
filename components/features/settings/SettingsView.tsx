@@ -8,6 +8,7 @@ import { WebhookConfigSection } from './WebhookConfigSection';
 import { CalendarBookingPanel } from './CalendarBookingPanel';
 import { FlowEndpointPanel } from './FlowEndpointPanel';
 import { CredentialsForm } from './CredentialsForm';
+import { CoexistenceSection } from './CoexistenceSection';
 import { UpstashConfigPanel } from './UpstashConfigPanel';
 import { ApiDocsPanel } from './ApiDocsPanel';
 import { useDevMode } from '@/components/providers/DevModeProvider';
@@ -55,6 +56,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   metaApp,
   metaAppLoading,
   refreshMetaApp,
+  // Coexistência (app WhatsApp Business)
+  coexistence,
   // Test Contact Props - Supabase
   testContact,
   saveTestContact,
@@ -141,6 +144,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           isEditing={isEditing}
           onToggleEdit={() => setIsEditing((v) => !v)}
         />
+
+        {/* Coexistência: conectar pelo app WhatsApp Business (Embedded Signup), acima do formulário manual */}
+        {coexistence && <CoexistenceSection {...coexistence} />}
 
         {/* Credentials Form - Only visible if disconnected OR editing */}
         {(!settings.isConnected || isEditing) && (
