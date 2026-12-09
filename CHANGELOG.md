@@ -6,6 +6,10 @@ O formato é baseado em **[Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ## [Unreleased]
 
+### Fix — 2026-12-08: modo humano sem prazo (T1 coexistência)
+- **O que muda:** `switchToHumanMode` com 0 ou sem argumento deixa `human_mode_expires_at` nulo (nunca expira); com N minutos expira em N minutos.
+- **Por quê:** o padrão 0 gravava "expira agora" e a IA voltava na hora. Necessário para a coexistência (P-5).
+- **Deploy pendente:** nenhum SQL; vai no deploy normal da Vercel.
 ### Banco — 2026-12-08: índice único em inbox_messages.whatsapp_message_id (T3 coexistência)
 - **O que muda:** migração `20261208000000_coexistence_unique_wamid.sql` cria índice único parcial em `inbox_messages(whatsapp_message_id)`.
 - **Por quê:** o histórico importado e os ecos do app não podem entrar em dobro (RN-04, RN-13).
