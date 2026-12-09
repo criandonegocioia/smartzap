@@ -106,7 +106,7 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 4,
-              "status": "Em revisão (PR)",
+              "status": "Mergeado",
               "meta": "Configurações > WhatsApp mostra o botão \"Conectar com o app WhatsApp Business\" (FB.login com featureType whatsapp_business_app_onboarding) e os 7 estados do protótipo, sem mudar o formulário manual de token.",
               "verificacao": "npx vitest run components/features/settings/CoexistenceSection.test.tsx && npx tsc --noEmit",
               "teto_tentativas": 5,
@@ -130,7 +130,8 @@
               ],
               "inicio": "2026-12-08",
               "pr": "smartzap#11",
-              "tentativas": 2
+              "tentativas": 2,
+              "fim": "2026-12-09"
             }
           ]
         }
@@ -330,7 +331,7 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 3,
-              "status": "Em revisão (PR)",
+              "status": "Mergeado",
               "meta": "smb_message_echoes grava saída com payload.source = 'business_app' (sem duplicar id já gravado) e chama switchToHumanMode(0); smb_app_state_sync add faz upsert do contato e remove só põe a tag \"removido no app\"; o inbox mostra a etiqueta \"Enviada pelo app\".",
               "verificacao": "npx vitest run lib/whatsapp/coexistence/echoes.test.ts lib/whatsapp/coexistence/contacts-sync.test.ts && npx tsc --noEmit",
               "teto_tentativas": 5,
@@ -354,7 +355,8 @@
               ],
               "inicio": "2026-12-09",
               "pr": "smartzap#8",
-              "tentativas": 1
+              "tentativas": 1,
+              "fim": "2026-12-09"
             }
           ]
         }
@@ -382,7 +384,7 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 4,
-              "status": "Em revisão (PR)",
+              "status": "Mergeado",
               "meta": "account_update PARTNER_REMOVED grava coexistenceStatus = 'disconnected', cria alerta e faz o dispatch de campanha e a IA recusarem esse número; o envio livre do inbox é bloqueado fora de 24 h da última mensagem recebida; o limitador da campanha usa no máximo 20 mps quando a coexistência está ativa.",
               "verificacao": "npx vitest run lib/whatsapp/coexistence/partner-removed.test.ts lib/inbox/customer-service-window.test.ts lib/whatsapp/coexistence/throughput.test.ts && npx tsc --noEmit",
               "teto_tentativas": 5,
@@ -406,7 +408,8 @@
               ],
               "inicio": "2026-12-09",
               "pr": "smartzap#10",
-              "tentativas": 1
+              "tentativas": 1,
+              "fim": "2026-12-09"
             }
           ]
         }
@@ -416,97 +419,182 @@
   "implantacao": [
     {
       "ordem": 1,
-      "passo": "Mergear os 8 PRs do épico",
+      "passo": "Mergear os PRs do épico (#2, #3, #4, #5, #8, #9, #10, #11; #6 foi reenviado no #11)",
       "responsavel": "David",
       "tipo": "merge",
-      "status": "pendente",
+      "status": "feito",
+      "depende_de": [],
+      "comando": "for b in <8 branches>; do git merge-base --is-ancestor origin/$b origin/main; done",
       "teste": {
-        "descricao": "CI verde e verificação de cada task ok antes do merge",
-        "resultado": "pendente",
-        "data": null
+        "descricao": "Os 8 branches das tasks estão contidos no main e não há PR aberto",
+        "resultado": "ok",
+        "data": "2026-12-09",
+        "saida": "8/8 NO_MAIN; main=2088f9f; gh pr list --state open = 0"
       },
-      "evidencias": []
+      "evidencias": [],
+      "rollback": "git revert do merge correspondente (PR novo)"
     },
     {
       "ordem": 2,
-      "passo": "Conferir duplicatas e aplicar a migração do índice único no smartzap-v7",
+      "passo": "Índice único em inbox_messages.whatsapp_message_id no smartzap-v7 (migração T3)",
       "responsavel": "David",
       "tipo": "sql",
-      "status": "pendente",
+      "status": "feito",
       "depende_de": [
         1
       ],
-      "comando": "select whatsapp_message_id, count(*) from inbox_messages where whatsapp_message_id is not null group by 1 having count(*) > 1;  -- deve voltar 0 linhas; depois rodar o arquivo da migração T3",
+      "comando": "supabase/migrations/20261208000000_coexistence_unique_wamid.sql (rodado à mão no SQL Editor)",
       "teste": {
-        "descricao": "Índice existe e a consulta de duplicatas volta 0 linhas",
-        "resultado": "pendente",
-        "data": null
+        "descricao": "pg_indexes tem uq_inbox_messages_whatsapp_msg_id e a consulta de duplicatas volta 0",
+        "resultado": "ok",
+        "data": "2026-12-09",
+        "saida": "indice=1, duplicatas=0 (execute_sql 08:05 UTC)"
       },
       "evidencias": [],
       "rollback": "drop index if exists uq_inbox_messages_whatsapp_msg_id;"
     },
     {
       "ordem": 3,
-      "passo": "Conferir o metaAppSecret do banco com um POST assinado antes do deploy",
+      "passo": "Deploy de produção na Vercel (automático no merge)",
       "responsavel": "David",
-      "tipo": "teste",
+      "tipo": "deploy",
+      "status": "feito",
+      "depende_de": [
+        1,
+        2
+      ],
+      "comando": "Vercel smartzap-v2 → deployment de produção do commit 2088f9f",
+      "teste": {
+        "descricao": "Deployment READY com o hash do último merge; webhook sem assinatura recusado (fail-closed)",
+        "resultado": "ok",
+        "data": "2026-12-09",
+        "saida": "dpl_EiDYWwn9DTLnuxHaaHRjvjNaSbj3 READY sha 2088f9f; POST /api/webhook sem assinatura → 401 {\"status\":\"unauthorized\"}"
+      },
+      "evidencias": [],
+      "rollback": "Promover o deployment anterior na Vercel; ou WEBHOOK_SIGNATURE_MODE=open (volta ao modo sem assinatura)"
+    },
+    {
+      "ordem": 4,
+      "passo": "Gravar o App Secret do app Meta 1627226575279532 (Configurações > Meta App, rota POST /api/settings/meta-app grava metaAppSecret)",
+      "responsavel": "David",
+      "tipo": "config",
       "status": "pendente",
       "depende_de": [
-        1
+        3
       ],
+      "comando": "Tela Configurações > Meta App: App ID 1627226575279532 + App Secret (painel Meta > Configurações do app > Básico). Conferir depois: select key from settings where key='metaAppSecret' and length(value)>0;",
       "teste": {
-        "descricao": "POST assinado com o segredo do app → 200; sem assinatura → 401",
+        "descricao": "Hoje settings NÃO tem metaAppSecret (consulta 09/12): todo POST da Meta volta 401. Depois de gravar: POST assinado com o segredo → 200; sem assinatura → 401",
         "resultado": "pendente",
-        "data": null
+        "data": null,
+        "saida": "09/12: settings sem chave meta*/whatsapp* (só whatsapp_flow_*). META_APP_SECRET na Vercel: não verificado (MCP Vercel 403)"
       },
       "evidencias": [],
       "rollback": "WEBHOOK_SIGNATURE_MODE=open na Vercel por até 24 h"
     },
     {
-      "ordem": 4,
-      "passo": "Deploy na Vercel (automático no merge) e conferir o hash",
+      "ordem": 5,
+      "passo": "Variáveis da Vercel para a fila do histórico: QSTASH_TOKEN, QSTASH_CURRENT_SIGNING_KEY, QSTASH_NEXT_SIGNING_KEY e SMARTZAP_API_KEY (enviada no Authorization para passar pelo proxy.ts)",
       "responsavel": "David",
-      "tipo": "deploy",
+      "tipo": "config",
       "status": "pendente",
       "depende_de": [
-        2,
         3
       ],
+      "comando": "Vercel > smartzap-v2 > Settings > Environment Variables (Production) — chaves do painel Upstash QStash; redeploy depois de salvar",
       "teste": {
-        "descricao": "Deployment de produção com o hash do último merge, sem erro em /api/webhook",
+        "descricao": "Sem as 4 o histórico é processado na hora, sem fila (history.ts:96-101), com risco de estourar o tempo da função em histórico grande. Com elas: lote publicado aparece no painel do QStash com 200 em /api/whatsapp/coexistence/history-batch",
         "resultado": "pendente",
-        "data": null
+        "data": null,
+        "saida": "não verificado: MCP Vercel sem acesso às env (403)"
       },
       "evidencias": [],
-      "rollback": "Promover o deployment anterior na Vercel"
+      "rollback": "Remover as variáveis: o código volta ao processamento na hora"
     },
     {
-      "ordem": 5,
-      "passo": "Meta: Tech Provider/acesso avançado (P-1), campos do webhook (history, smb_message_echoes, smb_app_state_sync, account_update) e publicar o app 1627226575279532",
+      "ordem": 6,
+      "passo": "Meta: confirmar Tech Provider / acesso avançado (P-1) e criar a configuração do Embedded Signup v4 com whatsapp_business_app_onboarding",
       "responsavel": "David",
       "tipo": "config",
       "status": "pendente",
       "depende_de": [
         4
       ],
+      "comando": "developers.facebook.com > app 1627226575279532 > WhatsApp > Embedded Signup > Configurações: anotar o Configuration ID",
       "teste": {
-        "descricao": "Painel do app mostra os 4 campos assinados e o app publicado",
+        "descricao": "App com acesso avançado a whatsapp_business_messaging e whatsapp_business_management; Configuration ID em mãos",
         "resultado": "pendente",
         "data": null
       },
       "evidencias": []
     },
     {
-      "ordem": 6,
-      "passo": "Onboarding real do +55 85 99450-0880 pelo botão e teste de aceite CA-02 a CA-19",
+      "ordem": 7,
+      "passo": "Gravar metaEmbeddedSignupConfigId em settings (não há tela nem API para essa chave; só SQL)",
+      "responsavel": "David",
+      "tipo": "sql",
+      "status": "pendente",
+      "depende_de": [
+        6
+      ],
+      "comando": "insert into settings(key,value,updated_at) values ('metaEmbeddedSignupConfigId','<CONFIG_ID>',now()) on conflict (key) do update set value=excluded.value, updated_at=now();  -- cache Redis settings:metaEmbeddedSignupConfigId expira em 60 s (supabase-db.ts:1774); ou apagar a chave no Upstash",
+      "teste": {
+        "descricao": "Configurações > WhatsApp: botão 'Conectar com o app WhatsApp Business' habilitado; GET /api/whatsapp/coexistence/status traz o config id",
+        "resultado": "pendente",
+        "data": null
+      },
+      "evidencias": [],
+      "rollback": "delete from settings where key='metaEmbeddedSignupConfigId';"
+    },
+    {
+      "ordem": 8,
+      "passo": "Webhook do app: URL https://smartzap-v2.vercel.app/api/webhook + verify token, assinar messages, history, smb_message_echoes, smb_app_state_sync e account_update; publicar o app",
+      "responsavel": "David",
+      "tipo": "config",
+      "status": "pendente",
+      "depende_de": [
+        4,
+        7
+      ],
+      "comando": "Painel Meta > app > WhatsApp > Configuração > Webhook (verificar e assinar campos) > Publicar",
+      "teste": {
+        "descricao": "Verificação do webhook (GET hub.challenge) ok e os 5 campos aparecem como assinados; app em modo Live",
+        "resultado": "pendente",
+        "data": null
+      },
+      "evidencias": []
+    },
+    {
+      "ordem": 9,
+      "passo": "Onboarding real do +55 85 99450-0880 pelo botão e teste de aceite (CA-01 a CA-19)",
       "responsavel": "David",
       "tipo": "teste",
       "status": "pendente",
       "depende_de": [
-        5
+        5,
+        8
       ],
+      "comando": "Configurações > WhatsApp > Conectar com o app WhatsApp Business (no celular: aceitar e compartilhar histórico)",
       "teste": {
-        "descricao": "Consultas da seção Medição da spec batem com o esperado",
+        "descricao": "Estado 'Conectado'; histórico em inbox_messages com created_at original; mensagem enviada pelo app aparece com 'Enviada pelo app'; IA não responde em conversa assumida; campanha limitada a 20 mps",
+        "resultado": "pendente",
+        "data": null
+      },
+      "evidencias": [],
+      "rollback": "No app WhatsApp Business: Configurações > Conta > Plataforma de negócios > desconectar (gera PARTNER_REMOVED; SmartZap mostra 'Desconectado')"
+    },
+    {
+      "ordem": 10,
+      "passo": "Marcar No ar e comunicar",
+      "responsavel": "David",
+      "tipo": "comunicacao",
+      "status": "pendente",
+      "depende_de": [
+        9
+      ],
+      "comando": "backlog.py pr ... --status 'No ar' (T1–T8) + painel republicado",
+      "teste": {
+        "descricao": "Painel mostra o épico No ar",
         "resultado": "pendente",
         "data": null
       },
