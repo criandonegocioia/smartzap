@@ -10,6 +10,10 @@ O formato é baseado em **[Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 - **O que muda:** `switchToHumanMode` com 0 ou sem argumento deixa `human_mode_expires_at` nulo (nunca expira); com N minutos expira em N minutos.
 - **Por quê:** o padrão 0 gravava "expira agora" e a IA voltava na hora. Necessário para a coexistência (P-5).
 - **Deploy pendente:** nenhum SQL; vai no deploy normal da Vercel.
+### Banco — 2026-12-08: índice único em inbox_messages.whatsapp_message_id (T3 coexistência)
+- **O que muda:** migração `20261208000000_coexistence_unique_wamid.sql` cria índice único parcial em `inbox_messages(whatsapp_message_id)`.
+- **Por quê:** o histórico importado e os ecos do app não podem entrar em dobro (RN-04, RN-13).
+- **Deploy pendente:** SQL manual no Supabase smartzap-v7 (David): rodar a consulta de duplicatas do topo do arquivo (deve voltar 0) e depois a migração. Rollback no mesmo arquivo. O deploy da Vercel não aplica migração em banco existente; o instalador só roda `supabase/migrations/` em instalação nova (sem a tabela `settings`).
 ### Added — 2026-12-08: tela de coexistência em Configurações > WhatsApp (T5 coexistência)
 - **O que muda:** botão "Conectar com o app WhatsApp Business" (Embedded Signup) e os 7 estados da conexão (não conectado, conectando, sincronizando, conectado, histórico recusado, prazo de 24 h encerrado, desconectado); rotas `GET /api/whatsapp/coexistence/status` e `POST /api/whatsapp/coexistence/sync`. O formulário manual de token não muda.
 - **Por quê:** o admin conecta o número sem tirá-lo do celular (RN-01 a RN-05, RN-10).
