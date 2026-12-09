@@ -20,6 +20,9 @@ export const COEXISTENCE_HISTORY_STATUS_KEY = 'coexistenceHistoryStatus'
 /** ID da configuração do Embedded Signup (painel da Meta > WhatsApp > Embedded Signup). Público. */
 export const META_EMBEDDED_SIGNUP_CONFIG_KEY = 'metaEmbeddedSignupConfigId'
 
+/** Formato aceito do ID da configuração do Embedded Signup: só dígitos, de 5 a 30. */
+export const EMBEDDED_SIGNUP_CONFIG_ID_PATTERN = /^\d{5,30}$/
+
 /** Estados vindos do servidor. O estado "conectando" é só do cliente (janela da Meta aberta). */
 export type CoexistenceState =
   | 'not_connected'

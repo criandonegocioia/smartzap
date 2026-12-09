@@ -1,6 +1,6 @@
 import React from 'react'
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CoexistenceSection, type CoexistenceSectionProps } from './CoexistenceSection'
 
@@ -99,5 +99,49 @@ describe('CoexistenceSection', () => {
   it('mostra erro do fluxo quando houver', () => {
     renderSection({ errorMessage: 'A Meta não devolveu os dados do número. Tente conectar de novo.' })
     expect(screen.getByText('A Meta não devolveu os dados do número. Tente conectar de novo.')).toBeInTheDocument()
+  })
+
+  describe('ID da configuração do Embedded Signup (T9)', () => {
+    const fieldLabel = 'ID da configuração do Embedded Signup'
+
+    it('sem config: mostra o campo, o botão Salvar e onde achar o ID', () => {
+      renderSection({ configMissing: true, configId: null, onSaveConfig: vi.fn() })
+      expect(screen.getByLabelText(fieldLabel)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Salvar/ })).toBeInTheDocument()
+      expect(screen.getByText(/WhatsApp > Embedded Signup > Configurações/)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Conectar com o app WhatsApp Business/ })).toBeDisabled()
+    })
+
+    it('salvar chama onSaveConfig com o ID sem espaços', async () => {
+      const onSaveConfig = vi.fn().mockResolvedValue(undefined)
+      renderSection({ configMissing: true, configId: null, onSaveConfig })
+      fireEvent.change(screen.getByLabelText(fieldLabel), { target: { value: ' 1234567890123 ' } })
+      fireEvent.click(screen.getByRole('button', { name: /Salvar/ }))
+      await waitFor(() => expect(onSaveConfig).toHaveBeenCalledWith('1234567890123'))
+    })
+
+    it('ID inválido: não chama onSaveConfig e mostra o erro', () => {
+      const onSaveConfig = vi.fn()
+      renderSection({ configMissing: true, configId: null, onSaveConfig })
+      fireEvent.change(screen.getByLabelText(fieldLabel), { target: { value: 'abc12' } })
+      fireEvent.click(screen.getByRole('button', { name: /Salvar/ }))
+      expect(onSaveConfig).not.toHaveBeenCalled()
+      expect(screen.getByText('Use só números, de 5 a 30 dígitos.')).toBeInTheDocument()
+    })
+
+    it('com config: mostra o ID e "Alterar" abre o campo preenchido', () => {
+      renderSection({ configMissing: false, configId: '987654321', onSaveConfig: vi.fn() })
+      expect(screen.getByText('987654321')).toBeInTheDocument()
+      expect(screen.queryByLabelText(fieldLabel)).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: /Alterar/ }))
+      expect(screen.getByLabelText(fieldLabel)).toHaveValue('987654321')
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+      expect(screen.queryByLabelText(fieldLabel)).toBeNull()
+    })
+
+    it('sem onSaveConfig o campo não aparece', () => {
+      renderSection({ configMissing: true })
+      expect(screen.queryByLabelText(fieldLabel)).toBeNull()
+    })
   })
 })
