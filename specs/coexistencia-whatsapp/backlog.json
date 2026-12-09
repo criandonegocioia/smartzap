@@ -1,6 +1,6 @@
 {
   "versao": 1,
-  "atualizado_em": "2026-12-08",
+  "atualizado_em": "2026-12-09",
   "epico": {
     "id": "E1",
     "titulo": "Coexistência WhatsApp: app Business + Cloud API no SmartZap",
@@ -105,29 +105,31 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 4,
-              "status": "Em andamento",
+              "status": "Em revisão (PR)",
               "meta": "Configurações > WhatsApp mostra o botão \"Conectar com o app WhatsApp Business\" (FB.login com featureType whatsapp_business_app_onboarding) e os 7 estados do protótipo, sem mudar o formulário manual de token.",
               "verificacao": "npx vitest run components/features/settings/CoexistenceSection.test.tsx && npx tsc --noEmit",
               "teto_tentativas": 5,
               "subtasks": [
                 {
                   "titulo": "Componente CoexistenceSection (puro) + hook controlador",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Carregar o SDK da Meta e abrir o Embedded Signup v4+",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Estados: não conectado, conectando, sincronizando, histórico importado, histórico recusado, prazo encerrado, desconectado",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Print da tela (evidencia.sh pagina) conferido",
                   "feito": false
                 }
               ],
-              "inicio": "2026-12-08"
+              "inicio": "2026-12-08",
+              "pr": "smartzap#6",
+              "tentativas": 2
             }
           ]
         }
@@ -234,32 +236,35 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 4,
-              "status": "Backlog",
+              "status": "Em revisão (PR)",
               "meta": "O handler history enfileira lotes no QStash; cada lote grava as mensagens com payload.source = 'history', ignora grupos e duplicatas, nunca chama a IA; o erro 2593109 grava coexistenceHistoryStatus = 'declined' em settings.",
               "verificacao": "npx vitest run lib/whatsapp/coexistence/history.test.ts && npx tsc --noEmit",
               "teto_tentativas": 5,
               "subtasks": [
                 {
                   "titulo": "Rota de lote chamada pelo QStash (assinatura do QStash conferida)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Mapear tipos fora do CHECK (sticker, reaction, location) para text + tipo original no payload",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Dedupe pelo índice único (on conflict do nothing)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Erro 2593109 → status declined (CA-08)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Testes CA-06, CA-07, CA-08",
-                  "feito": false
+                  "feito": true
                 }
-              ]
+              ],
+              "inicio": "2026-12-09",
+              "pr": "smartzap#9",
+              "tentativas": 1
             }
           ]
         }
@@ -320,28 +325,31 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 3,
-              "status": "Backlog",
+              "status": "Em revisão (PR)",
               "meta": "smb_message_echoes grava saída com payload.source = 'business_app' (sem duplicar id já gravado) e chama switchToHumanMode(0); smb_app_state_sync add faz upsert do contato e remove só põe a tag \"removido no app\"; o inbox mostra a etiqueta \"Enviada pelo app\".",
               "verificacao": "npx vitest run lib/whatsapp/coexistence/echoes.test.ts lib/whatsapp/coexistence/contacts-sync.test.ts && npx tsc --noEmit",
               "teto_tentativas": 5,
               "subtasks": [
                 {
                   "titulo": "Handler de eco + dedupe (CA-09, CA-19)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Modo humano sem prazo no eco (CA-10)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Handler de contatos add/remove (CA-12, CA-13)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Etiqueta \"Enviada pelo app\" no balão do inbox + print",
                   "feito": false
                 }
-              ]
+              ],
+              "inicio": "2026-12-09",
+              "pr": "smartzap#8",
+              "tentativas": 1
             }
           ]
         }
@@ -369,28 +377,31 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 4,
-              "status": "Backlog",
+              "status": "Em revisão (PR)",
               "meta": "account_update PARTNER_REMOVED grava coexistenceStatus = 'disconnected', cria alerta e faz o dispatch de campanha e a IA recusarem esse número; o envio livre do inbox é bloqueado fora de 24 h da última mensagem recebida; o limitador da campanha usa no máximo 20 mps quando a coexistência está ativa.",
               "verificacao": "npx vitest run lib/whatsapp/coexistence/partner-removed.test.ts lib/inbox/customer-service-window.test.ts lib/whatsapp/coexistence/throughput.test.ts && npx tsc --noEmit",
               "teto_tentativas": 5,
               "subtasks": [
                 {
                   "titulo": "Handler PARTNER_REMOVED + alerta + bloqueio de campanha e IA (CA-14)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Janela de 24 h antes do envio livre + aviso na tela (CA-11)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Teto de 20 mps no workflow/route.ts:1193 (CA-18)",
-                  "feito": false
+                  "feito": true
                 },
                 {
                   "titulo": "Banner de desconectado na tela de campanhas + print",
                   "feito": false
                 }
-              ]
+              ],
+              "inicio": "2026-12-09",
+              "pr": "smartzap#10",
+              "tentativas": 1
             }
           ]
         }
