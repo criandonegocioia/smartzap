@@ -14,6 +14,10 @@ O formato é baseado em **[Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 - **O que muda:** migração `20261208000000_coexistence_unique_wamid.sql` cria índice único parcial em `inbox_messages(whatsapp_message_id)`.
 - **Por quê:** o histórico importado e os ecos do app não podem entrar em dobro (RN-04, RN-13).
 - **Deploy pendente:** SQL manual no Supabase smartzap-v7 (David): rodar a consulta de duplicatas do topo do arquivo (deve voltar 0) e depois a migração. Rollback no mesmo arquivo. O deploy da Vercel não aplica migração em banco existente; o instalador só roda `supabase/migrations/` em instalação nova (sem a tabela `settings`).
+### Added — 2026-12-08: onboarding da coexistência no servidor (T4 coexistência)
+- **O que muda:** nova rota `POST /api/whatsapp/coexistence/onboard`: troca o código do Embedded Signup pelo token no servidor, assina o app no WABA, grava as credenciais em `settings` (cache Redis `settings:<chave>` invalidado pelo `settingsDb.set`) sem chamar `/register`, e pede uma vez a sincronização de contatos e histórico (`smb_app_data`), só dentro de 24 h.
+- **Por quê:** a Meta só permite coexistência (app Business + Cloud API) pelo Embedded Signup (RN-02, RN-03).
+- **Deploy pendente:** nenhum SQL. Depende de `metaAppId`/`metaAppSecret` em `settings` e do app Meta ser Tech Provider (P-1) para o teste real.
 ### Added — 2026-12-09: importação do histórico do app (T6 coexistência)
 - **O que muda:** o webhook `history` enfileira lotes no QStash (`/api/whatsapp/coexistence/history-batch`); cada lote grava as mensagens com `payload.source = 'history'`, data original, sem grupos, sem duplicar e sem acionar a IA. Recusa do dono (erro 2593109) grava `coexistenceHistoryStatus = 'declined'`; o último lote grava `completed`.
 - **Por quê:** o atendente vê 6 meses de conversa do app no inbox (RN-04, RN-05).
