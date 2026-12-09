@@ -236,7 +236,7 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 4,
-              "status": "Backlog",
+              "status": "Em andamento",
               "meta": "O handler history enfileira lotes no QStash; cada lote grava as mensagens com payload.source = 'history', ignora grupos e duplicatas, nunca chama a IA; o erro 2593109 grava coexistenceHistoryStatus = 'declined' em settings.",
               "verificacao": "npx vitest run lib/whatsapp/coexistence/history.test.ts && npx tsc --noEmit",
               "teto_tentativas": 5,
@@ -261,7 +261,8 @@
                   "titulo": "Testes CA-06, CA-07, CA-08",
                   "feito": false
                 }
-              ]
+              ],
+              "inicio": "2026-12-09"
             }
           ]
         }
@@ -322,7 +323,7 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 3,
-              "status": "Backlog",
+              "status": "Em andamento",
               "meta": "smb_message_echoes grava saída com payload.source = 'business_app' (sem duplicar id já gravado) e chama switchToHumanMode(0); smb_app_state_sync add faz upsert do contato e remove só põe a tag \"removido no app\"; o inbox mostra a etiqueta \"Enviada pelo app\".",
               "verificacao": "npx vitest run lib/whatsapp/coexistence/echoes.test.ts lib/whatsapp/coexistence/contacts-sync.test.ts && npx tsc --noEmit",
               "teto_tentativas": 5,
@@ -343,7 +344,8 @@
                   "titulo": "Etiqueta \"Enviada pelo app\" no balão do inbox + print",
                   "feito": false
                 }
-              ]
+              ],
+              "inicio": "2026-12-09"
             }
           ]
         }
@@ -371,7 +373,7 @@
               "prioridade": "P1",
               "sprint": null,
               "estimativa_h": 4,
-              "status": "Backlog",
+              "status": "Em andamento",
               "meta": "account_update PARTNER_REMOVED grava coexistenceStatus = 'disconnected', cria alerta e faz o dispatch de campanha e a IA recusarem esse número; o envio livre do inbox é bloqueado fora de 24 h da última mensagem recebida; o limitador da campanha usa no máximo 20 mps quando a coexistência está ativa.",
               "verificacao": "npx vitest run lib/whatsapp/coexistence/partner-removed.test.ts lib/inbox/customer-service-window.test.ts lib/whatsapp/coexistence/throughput.test.ts && npx tsc --noEmit",
               "teto_tentativas": 5,
@@ -392,7 +394,8 @@
                   "titulo": "Banner de desconectado na tela de campanhas + print",
                   "feito": false
                 }
-              ]
+              ],
+              "inicio": "2026-12-09"
             }
           ]
         }
