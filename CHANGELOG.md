@@ -6,6 +6,11 @@ O formato é baseado em **[Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ## [Unreleased]
 
+### Added — 2026-12-09: respostas do celular e contatos do app no SmartZap (T7 coexistência)
+- **O que muda:** mensagens enviadas pelo app Business (`smb_message_echoes`) aparecem no inbox como saída "Enviada pelo app" (`payload.source = 'business_app'`), sem duplicar mensagens do próprio SmartZap, e põem a conversa em modo humano sem prazo. Contatos do app (`smb_app_state_sync`): `add` cria/atualiza; `remove` só marca a tag "removido no app".
+- **Por quê:** o cliente não recebe resposta dupla (dono + IA) e o atendente vê o que o dono respondeu (RN-06, RN-07, RN-09, RN-13).
+- **Deploy pendente:** depende dos PRs #2 (modo humano sem prazo), #3 (índice único, SQL manual) e #4 (roteador).
+
 ### Segurança — 2026-12-08: webhook fail-closed e roteador por campo (T2 coexistência)
 - **O que muda:** o webhook usa o `metaAppSecret` do banco (env `META_APP_SECRET` de reserva) e recusa POST sem assinatura válida; sem segredo, recusa e registra "webhook sem segredo configurado". `WEBHOOK_SIGNATURE_MODE=open` reabre temporariamente (rollback). Eventos `history`, `smb_message_echoes`, `smb_app_state_sync` e `account_update` passam por um roteador próprio.
 - **Por quê:** antes, sem o env, qualquer POST era aceito (RN-11). O roteador prepara a coexistência.

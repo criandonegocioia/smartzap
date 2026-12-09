@@ -12,7 +12,7 @@
  */
 
 import React, { memo, useMemo } from 'react'
-import { Check, CheckCheck, Clock, AlertCircle, Sparkles, ArrowRightLeft } from 'lucide-react'
+import { Check, CheckCheck, Clock, AlertCircle, Sparkles, ArrowRightLeft, Smartphone } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatTime } from '@/lib/date-utils'
 import {
@@ -343,6 +343,8 @@ export const MessageBubble = memo(function MessageBubble({
 
   const isInbound = direction === 'inbound'
   const isAIResponse = !isInbound && (message.ai_response_id || ai_sources)
+  // Coexistência: mensagem enviada pelo dono no app WhatsApp Business (eco)
+  const isFromBusinessApp = !isInbound && message.payload?.source === 'business_app'
   const handoffData = parseHandoffMessage(content)
 
   // Check if this is a template message
@@ -487,6 +489,14 @@ export const MessageBubble = memo(function MessageBubble({
             )}
 
             <span className="text-[10px] text-[var(--ds-text-muted)]">{time}</span>
+
+            {/* Enviada pelo app WhatsApp Business (coexistência) */}
+            {isFromBusinessApp && (
+              <span className="inline-flex items-center gap-1 text-[10px] text-[var(--ds-text-muted)]">
+                <Smartphone className="h-2.5 w-2.5" />
+                Enviada pelo app
+              </span>
+            )}
 
             {/* Delivery status */}
             {!isInbound && delivery_status && (
