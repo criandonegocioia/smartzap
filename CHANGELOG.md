@@ -14,6 +14,11 @@ O formato é baseado em **[Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 - **O que muda:** migração `20261208000000_coexistence_unique_wamid.sql` cria índice único parcial em `inbox_messages(whatsapp_message_id)`.
 - **Por quê:** o histórico importado e os ecos do app não podem entrar em dobro (RN-04, RN-13).
 - **Deploy pendente:** SQL manual no Supabase smartzap-v7 (David): rodar a consulta de duplicatas do topo do arquivo (deve voltar 0) e depois a migração. Rollback no mesmo arquivo. O deploy da Vercel não aplica migração em banco existente; o instalador só roda `supabase/migrations/` em instalação nova (sem a tabela `settings`).
+### Added — 2026-12-08: tela de coexistência em Configurações > WhatsApp (T5 coexistência)
+- **O que muda:** botão "Conectar com o app WhatsApp Business" (Embedded Signup) e os 7 estados da conexão (não conectado, conectando, sincronizando, conectado, histórico recusado, prazo de 24 h encerrado, desconectado); rotas `GET /api/whatsapp/coexistence/status` e `POST /api/whatsapp/coexistence/sync`. O formulário manual de token não muda.
+- **Por quê:** o admin conecta o número sem tirá-lo do celular (RN-01 a RN-05, RN-10).
+- **Deploy pendente:** gravar `metaEmbeddedSignupConfigId` em `settings` (ID da configuração do Embedded Signup no painel da Meta); teste real depende do P-1 (Tech Provider).
+
 ### Added — 2026-12-08: onboarding da coexistência no servidor (T4 coexistência)
 - **O que muda:** nova rota `POST /api/whatsapp/coexistence/onboard`: troca o código do Embedded Signup pelo token no servidor, assina o app no WABA, grava as credenciais em `settings` (cache Redis `settings:<chave>` invalidado pelo `settingsDb.set`) sem chamar `/register`, e pede uma vez a sincronização de contatos e histórico (`smb_app_data`), só dentro de 24 h.
 - **Por quê:** a Meta só permite coexistência (app Business + Cloud API) pelo Embedded Signup (RN-02, RN-03).
@@ -26,6 +31,10 @@ O formato é baseado em **[Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 - **O que muda:** `account_update` com `PARTNER_REMOVED` marca o número como desconectado, cria alerta e faz campanhas e IA pararem; o inbox bloqueia texto livre fora da janela de 24 h da última mensagem do cliente ("Fora da janela de 24h, use template"); campanhas em número com coexistência ativa sobem no máximo 20 mensagens por segundo.
 - **Por quê:** RN-08, RN-10 e RN-12 da coexistência.
 - **Deploy pendente:** depende do PR #4 (roteador); sem SQL.
+### Added — 2026-12-09: respostas do celular e contatos do app no SmartZap (T7 coexistência)
+- **O que muda:** mensagens enviadas pelo app Business (`smb_message_echoes`) aparecem no inbox como saída "Enviada pelo app" (`payload.source = 'business_app'`), sem duplicar mensagens do próprio SmartZap, e põem a conversa em modo humano sem prazo. Contatos do app (`smb_app_state_sync`): `add` cria/atualiza; `remove` só marca a tag "removido no app".
+- **Por quê:** o cliente não recebe resposta dupla (dono + IA) e o atendente vê o que o dono respondeu (RN-06, RN-07, RN-09, RN-13).
+- **Deploy pendente:** depende dos PRs #2 (modo humano sem prazo), #3 (índice único, SQL manual) e #4 (roteador).
 
 ### Segurança — 2026-12-08: webhook fail-closed e roteador por campo (T2 coexistência)
 - **O que muda:** o webhook usa o `metaAppSecret` do banco (env `META_APP_SECRET` de reserva) e recusa POST sem assinatura válida; sem segredo, recusa e registra "webhook sem segredo configurado". `WEBHOOK_SIGNATURE_MODE=open` reabre temporariamente (rollback). Eventos `history`, `smb_message_echoes`, `smb_app_state_sync` e `account_update` passam por um roteador próprio.
