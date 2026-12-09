@@ -6,6 +6,14 @@ O formato é baseado em **[Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ## [Unreleased]
 
+### Fix — 2026-12-08: modo humano sem prazo (T1 coexistência)
+- **O que muda:** `switchToHumanMode` com 0 ou sem argumento deixa `human_mode_expires_at` nulo (nunca expira); com N minutos expira em N minutos.
+- **Por quê:** o padrão 0 gravava "expira agora" e a IA voltava na hora. Necessário para a coexistência (P-5).
+- **Deploy pendente:** nenhum SQL; vai no deploy normal da Vercel.
+### Added — 2026-12-09: importação do histórico do app (T6 coexistência)
+- **O que muda:** o webhook `history` enfileira lotes no QStash (`/api/whatsapp/coexistence/history-batch`); cada lote grava as mensagens com `payload.source = 'history'`, data original, sem grupos, sem duplicar e sem acionar a IA. Recusa do dono (erro 2593109) grava `coexistenceHistoryStatus = 'declined'`; o último lote grava `completed`.
+- **Por quê:** o atendente vê 6 meses de conversa do app no inbox (RN-04, RN-05).
+- **Deploy pendente:** depende do índice único (PR #3, SQL manual) e do QStash configurado na Vercel; o PR #4 (T2) entra antes.
 ### Added — 2026-12-09: respostas do celular e contatos do app no SmartZap (T7 coexistência)
 - **O que muda:** mensagens enviadas pelo app Business (`smb_message_echoes`) aparecem no inbox como saída "Enviada pelo app" (`payload.source = 'business_app'`), sem duplicar mensagens do próprio SmartZap, e põem a conversa em modo humano sem prazo. Contatos do app (`smb_app_state_sync`): `add` cria/atualiza; `remove` só marca a tag "removido no app".
 - **Por quê:** o cliente não recebe resposta dupla (dono + IA) e o atendente vê o que o dono respondeu (RN-06, RN-07, RN-09, RN-13).
